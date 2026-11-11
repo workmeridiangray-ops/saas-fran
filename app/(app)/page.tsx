@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getT } from "@/lib/i18n";
 import Link from "next/link";
 import { asUser } from "@/lib/db";
@@ -11,7 +12,7 @@ export const metadata = { title: "Command centre" };
 interface Item { tone: Tone; label: string; text: string; href: string }
 
 export default async function CommandCentre({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
-  const ctx = await requireCtx(); const { t } = await getT(); const { ok, err } = await searchParams;
+  const ctx = await requireCtx(); const { t } = await getT(); if (ctx.externalKind) redirect("/portal"); const { ok, err } = await searchParams;
   const uid = ctx.user.id;
   const d = await asUser(uid, async (db) => {
     const n = async (sql: string, p: unknown[] = []) => Number((await db.one<{ n: string }>(sql, p))!.n);

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { guard } from "@/lib/guard";
-import { inviteMember, revokeInvitation, updateMember } from "./actions";
+import { inviteExternal, inviteMember, revokeInvitation, updateMember } from "./actions";
 import { Field, FormCard, Select } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
@@ -21,6 +21,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
         where m.company_id = $1 order by m.status, p.display_name`, [ctx.companyId]),
     invites: await db.q<{ id: string; email: string; role: string; expires_at: string }>("select i.id, i.email, r.name role, i.expires_at from invitations i join roles r on r.id = i.role_id where i.company_id = $1 and i.status = 'pending' and i.expires_at > now() order by i.created_at desc", [ctx.companyId]),
     roles: await db.q<{ id: string; name: string }>("select id, name from roles where company_id = $1 order by name", [ctx.companyId]),
+    suppliers: await db.q<{ id: string; name: string }>("select id, name from suppliers where company_id = $1 and status = 'approved' order by name", [ctx.companyId]),
     branches: await db.q<{ id: string; name: string }>("select id, name from branches where company_id = $1 and status <> 'closed' order by name", [ctx.companyId]),
     brands: await db.q<{ id: string; name: string }>("select id, name from brands where company_id = $1 and status = 'active' order by name", [ctx.companyId]),
     regions: await db.q<{ id: string; name: string }>("select id, name from regions where company_id = $1 and status = 'active' order by name", [ctx.companyId]),
@@ -79,6 +80,19 @@ export default async function People({ searchParams }: { searchParams: Promise<{
               <Select label="Role" name="role_id" options={roleOpts} />
               {scopeFields()}
               <SubmitButton pending="Sending…">Send invitation</SubmitButton>
+            </form>
+          </FormCard>
+        )}
+        {canInvite && (
+          <FormCard title="Invite someone outside the company">
+            <p className="text-sm text-muted">Suppliers, contractors and auditors get a simple portal and see only their own work. They never see the rest of your data.</p>
+            <form action={inviteExternal} className="space-y-2">
+              <Field label="Their address" name="email" type="email" required hint="The email they will sign in with." />
+              <Select label="They are a" name="kind" options={[{ value: "supplier", label: "Supplier (sees their own orders)" }, { value: "contractor", label: "Contractor (sees tasks assigned to them)" }, { value: "auditor", label: "Auditor (runs inspections)" }]} />
+              <Select label="Supplier (for suppliers)" name="supplier_id" placeholder="Choose a supplier" options={d.suppliers.map((x) => ({ value: x.id, label: x.name }))} />
+              {d.branches.length > 0 && <fieldset><legend className="mb-0.5 text-sm font-medium">Limit contractors and auditors to these branches <span className="font-normal text-muted">(none ticked means all)</span></legend>
+                <div className="grid gap-0.5 sm:grid-cols-2">{d.branches.map((b) => <label key={b.id} className="flex min-h-touch items-center gap-1 text-sm"><input type="checkbox" name="branch_ids" value={b.id} className="h-2 w-2" />{b.name}</label>)}</div></fieldset>}
+              <SubmitButton pending="Sending…">Send portal invitation</SubmitButton>
             </form>
           </FormCard>
         )}

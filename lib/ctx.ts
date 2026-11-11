@@ -13,6 +13,8 @@ export interface Ctx {
   planId: string | null;
   unread: number;
   isPlatformStaff: boolean;
+  /** Set for outside people (supplier, contractor, auditor): they get the portal, not the full app. */
+  externalKind: "supplier" | "contractor" | "auditor" | null;
   /** Company-chosen words for branch/task/ticket (configuration studio). Missing = use the default. */
   terms: Partial<Record<"branch" | "task" | "ticket", { singular: string; plural: string }>>;
   /** Role grants say yes (ignores record scope; the database enforces scope per row). Use for showing buttons and nav. */
@@ -24,11 +26,12 @@ export interface Ctx {
 interface Row {
   company_id: string; name: string; status: string; currency: string; timezone: string; operating_model: string; industry: string;
   brand_ids: string[]; region_ids: string[]; branch_ids: string[]; department_ids: string[]; approval_limit_minor: string | null;
+  external_kind: "supplier" | "contractor" | "auditor" | null; supplier_id: string | null;
   grants: Grant[][]; role_names: string[]; role_ids: string[]; modules: string[] | null; plan_id: string | null;
 }
 
 const SQL = `
-  select m.company_id, c.name, c.status, c.currency, c.timezone, c.operating_model, c.industry,
+  select m.company_id, m.external_kind, m.supplier_id, c.name, c.status, c.currency, c.timezone, c.operating_model, c.industry,
          m.brand_ids, m.region_ids, m.branch_ids, m.department_ids, m.approval_limit_minor,
          coalesce(array_agg(r.grants) filter (where r.id is not null), '{}') as grants,
          coalesce(array_agg(r.name) filter (where r.id is not null), '{}') as role_names,
@@ -72,7 +75,7 @@ export async function requireCtx(): Promise<Ctx> {
   return {
     user, companyId: row.company_id,
     company: { name: row.name, status: row.status, currency: row.currency, timezone: row.timezone, operatingModel: row.operating_model, industry: row.industry },
-    membership, roleNames: row.role_names, modules: row.modules ?? [], planId: row.plan_id, unread, isPlatformStaff: !!staff, terms,
+    membership, roleNames: row.role_names, modules: row.modules ?? [], planId: row.plan_id, unread, isPlatformStaff: !!staff, terms, externalKind: row.external_kind,
     has: (a, r) => row!.status !== "suspended" || a === "view" || r === "billing" ? canRule(unscoped, a, r, { companyId: row!.company_id, ownerId: user.id }) : false,
     can: (a, r, t = {}) => canRule(membership, a, r, { companyId: row!.company_id, ...t }),
   };

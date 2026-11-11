@@ -71,3 +71,24 @@ export async function saveRole(f: FormData) {
     });
   });
 }
+
+const PORTAL_KINDS = ["supplier", "contractor", "auditor"] as const;
+/** Invite someone outside the company. Their role is fixed by the system, not chosen here. */
+export async function inviteExternal(f: FormData) {
+  const ctx = await requireCtx(); const email = str(f, "email").toLowerCase(); const kind = str(f, "kind") as (typeof PORTAL_KINDS)[number];
+  const branches = f.getAll("branch_ids").map(String).filter((b) => /^[0-9a-f-]{36}$/i.test(b));
+  return run("/people", "/people", `Portal invitation sent to ${email}.`, async () => {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail("Enter a valid email address.");
+    if (!PORTAL_KINDS.includes(kind)) fail("Choose what kind of outside person this is.");
+    const supplier = kind === "supplier" ? uuid(f, "supplier_id") : null;
+    const inv = await asUser(ctx.user.id, async (db) => {
+      const existing = await db.one("select 1 from memberships m join profiles p on p.id = m.user_id where m.company_id = $1 and lower(p.email) = $2", [ctx.companyId, email]);
+      if (existing) fail("That person is already a member of this company.");
+      const roleId = (await db.one<{ r: string }>("select public.ensure_portal_role($1, $2) r", [ctx.companyId, kind]))!.r;
+      await db.q("update invitations set status = 'expired' where company_id = $1 and email = $2 and status = 'pending' and expires_at < now()", [ctx.companyId, email]);
+      return (await db.one<{ id: string }>("insert into invitations(company_id, email, role_id, branch_ids, invited_by, external_kind, supplier_id) values ($1,$2,$3,$4,$5,$6,$7) returning id", [ctx.companyId, email, roleId, kind === "supplier" ? [] : branches, ctx.user.id, kind, supplier]))!.id;
+    });
+    const token = await issueToken("invitation", null, "7 days", { invitation_id: inv, company_id: ctx.companyId });
+    await sendMail(email, `${ctx.company.name} has given you portal access`, `${ctx.user.displayName || ctx.user.email} invited you to the ${ctx.company.name} portal as ${kind === "auditor" ? "an auditor" : `a ${kind}`}.\n\nAccept: ${link(`/invite/${token}`)}\n\nThis link works for 7 days.`);
+  });
+}

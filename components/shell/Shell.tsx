@@ -19,6 +19,15 @@ function NavList({ ctx, t }: { ctx: Ctx; t: (s: string) => string }) {
   const groups = NAV.map((g) => ({
     ...g, items: g.items.filter((i) => ctx.has("view", i.resource) && (!i.module || ctx.modules.includes(i.module))),
   })).filter((g) => g.items.length > 0);
+  // Outside people see their portal and only the few screens their role allows.
+  if (ctx.externalKind) {
+    const allowed = ctx.externalKind === "contractor" ? ["/tasks"] : ctx.externalKind === "auditor" ? ["/inspections", "/tasks"] : [];
+    const extra = groups.flatMap((g) => g.items).filter((i) => allowed.includes(i.href));
+    return (
+      <nav aria-label="Main" className="space-y-3"><ul>{[{ label: "My portal", href: "/portal", icon: "layout" }, ...extra].map((i) => { const Icon = ICONS[i.icon] ?? LayoutDashboard;
+        return <li key={i.href}><Link href={i.href} className="flex min-h-touch items-center gap-1.5 rounded-md px-1.5 text-sm text-ink hover:bg-sunken"><Icon aria-hidden size={16} className="text-muted" />{t(i.label)}</Link></li>; })}</ul></nav>
+    );
+  }
   return (
     <nav aria-label="Main" className="space-y-3">
       {groups.map((g) => (
