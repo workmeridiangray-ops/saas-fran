@@ -35,11 +35,12 @@ Permissions are `resource:action` from `lib/rules/permissions.ts`. A role is a b
 | Configuration studio | `/studio` | `studio:*` (members can read definitions) | custom fields, terminology | Fields are typed and validated in the database; a field's key and type never change, options can only be added; archiving hides a field but keeps its values; renamed terms apply to menus and page titles |
 | Report builder | `/reports/builder`, `/api/export/custom/[id]` | `reports:*` plus export on the dataset | custom reports | SQL is built only from a whitelist of columns and filters; runs as the person, so row scope applies; custom fields appear as columns |
 | Language | switch on sign-in and in the sidebar | any | cookie only | Spanish for menus, shell, sign-in and the command centre; other text stays English |
+| Portal | `/portal`; invite from `/people` | outside members only | memberships (external kind, supplier link), purchase order acknowledgement | A supplier sees only orders for its own supplier, through functions; contractors see only tasks assigned to them; auditors get inspections; roles are fixed by the system, not chosen by the inviter; suspending removes access at once |
 | Table views | saved views on branches, tasks and tickets; comfortable/compact rows | any member | saved views | Private to you |
 | Platform admin | `/platform`, `/platform/companies`, `/platform/companies/[id]`, `/platform/invoices`, `/platform/plans` | platform staff | all (service access) | Suspend/reactivate with a recorded reason; versioned plans; mark invoices paid; every action audited under the operator's id |
 
 ## Not built
-Single sign-on; a card payment gateway; offline inspection capture; supplier, contractor and external-auditor portals; studio custom forms and workflow builder; report builder datasets beyond branches, tasks and tickets, joins and charts; campaign management; payroll and biometric attendance; industry modules beyond the opening templates; Spanish beyond menus, shell, sign-in and the command centre. See `docs/release-plan.md`.
+Single sign-on; a card payment gateway; offline inspection capture; portal features beyond order acknowledgement and assigned work (supplier invoices, quotes, uploads); studio custom forms and workflow builder; report builder datasets beyond branches, tasks and tickets, joins and charts; campaign management; payroll and biometric attendance; industry modules beyond the opening templates; Spanish beyond menus, shell, sign-in and the command centre. See `docs/release-plan.md`.
 
 ## Design acceptance flows
 | # | Flow | Covered by |
