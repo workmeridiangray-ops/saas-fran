@@ -470,3 +470,17 @@ describe("Spanish coverage", () => {
   });
   it("never maps a string to an empty translation", () => { expect(Object.values(ES).filter((v) => !v.trim())).toEqual([]); });
 });
+
+import { canMove as canMoveRecord, nextStatuses, parseStatuses, slugFromName } from "./records";
+describe("record types", () => {
+  it("makes addresses and status lists", () => {
+    expect(slugFromName("Equipment check")).toBe("equipment-check"); expect(slugFromName("2nd visit")).toBe("r-2nd-visit");
+    expect(parseStatuses("Open, Checked\nDone, open").statuses).toEqual(["Open", "Checked", "Done"]);
+    expect(parseStatuses("Only one").error).toMatch(/at least two/); expect(parseStatuses("a,b,c,d,e,f,g,h,i,j,k,l,m").error).toMatch(/Twelve/);
+  });
+  it("a sequential flow moves one step either way; a free flow moves anywhere", () => {
+    const st = ["Open", "Checked", "Done"];
+    expect(nextStatuses("sequential", st, "Open")).toEqual(["Checked"]); expect(nextStatuses("sequential", st, "Checked")).toEqual(["Done", "Open"]);
+    expect(canMoveRecord("sequential", st, "Open", "Done")).toBe(false); expect(canMoveRecord("free", st, "Open", "Done")).toBe(true); expect(nextStatuses("free", st, "Nope")).toEqual([]);
+  });
+});

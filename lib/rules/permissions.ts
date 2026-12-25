@@ -14,7 +14,7 @@ export const RESOURCES = [
   "organisation", "branches", "franchise", "projects", "tasks", "approvals",
   "documents", "inspections", "training", "people", "purchasing", "inventory",
   "sales", "royalties", "marketing", "tickets", "assets", "reports",
-  "studio", "integrations", "billing", "users", "actions",
+  "studio", "integrations", "billing", "users", "actions", "records",
 ] as const;
 export type Resource = (typeof RESOURCES)[number];
 
@@ -129,6 +129,7 @@ export const STARTER_ROLES: Role[] = [
       { resource: "inspections", actions: ["view"] },
       { resource: "training", actions: ["view"] },
       { resource: "tickets", actions: ["view", "create", "edit"] },
+      { resource: "records", actions: ["view", "create", "edit"] },
       { resource: "reports", actions: ["view", "export"] },
     ],
   },
