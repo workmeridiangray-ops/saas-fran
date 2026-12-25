@@ -1,0 +1,36 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { asUser } from "@/lib/db";
+import { requireCtx } from "@/lib/ctx";
+import { guard } from "@/lib/guard";
+import { loadType } from "../../data";
+import { createRecord } from "../../actions";
+import { branchOptions } from "@/lib/data/pickers";
+import { loadFields } from "@/lib/studio";
+import { CustomFields } from "@/components/studio/CustomFields";
+import { Field, FormCard, Select } from "@/components/ui/fields";
+import { SubmitButton } from "@/components/ui/forms";
+import { Flash } from "@/components/ui/flash";
+import { PageHeader } from "@/components/ui";
+
+export default async function NewRecord({ params, searchParams }: { params: Promise<{ type: string }>; searchParams: Promise<{ err?: string }> }) {
+  const ctx = await requireCtx(); const denied = guard(ctx, "records", { action: "create", what: "adding records" }); if (denied) return denied;
+  const { type } = await params; const { err } = await searchParams;
+  const d = await asUser(ctx.user.id, async (db) => { const t = await loadType(db, ctx.companyId, type); if (!t) return null; return { t, defs: await loadFields(db, ctx.companyId, "records", t.id), branches: await branchOptions(db, ctx.companyId) }; });
+  if (!d || d.t.archived) notFound();
+  return (
+    <>
+      <PageHeader title={`Add ${d.t.singular.toLowerCase()}`} description={`It starts as ${d.t.statuses[0]}.`} />
+      <Flash err={err} />
+      <FormCard>
+        <form action={createRecord} className="space-y-2">
+          <input type="hidden" name="type" value={d.t.slug} />
+          <Field label="Title" name="title" required maxLength={200} />
+          <Select label="Branch" name="branch_id" options={d.branches.map((b) => ({ value: b.id, label: b.name }))} placeholder="Not tied to a branch" />
+          <CustomFields defs={d.defs} />
+          <div className="flex gap-1"><SubmitButton pending="Saving…">Save</SubmitButton><Link href={`/records/${d.t.slug}`} className="inline-flex min-h-touch items-center px-2 text-sm font-medium text-brand">Cancel</Link></div>
+        </form>
+      </FormCard>
+    </>
+  );
+}

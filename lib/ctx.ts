@@ -14,6 +14,8 @@ export interface Ctx {
   unread: number;
   isPlatformStaff: boolean;
   /** Set for outside people (supplier, contractor, auditor): they get the portal, not the full app. */
+  /** The company's own record types (configuration studio) that are still in use. */
+  recordTypes: { id: string; slug: string; plural: string }[];
   externalKind: "supplier" | "contractor" | "auditor" | null;
   /** Company-chosen words for branch/task/ticket (configuration studio). Missing = use the default. */
   terms: Partial<Record<"branch" | "task" | "ticket", { singular: string; plural: string }>>;
@@ -63,6 +65,7 @@ export async function requireCtx(): Promise<Ctx> {
   const unread = await asUser(user.id, async (db) => Number((await db.one<{ n: string }>("select count(*) n from notifications where user_id = $1 and read_at is null and company_id = $2", [user.id, row!.company_id]))!.n));
   const termRows = await asUser(user.id, (db) => db.q<{ term: "branch" | "task" | "ticket"; singular: string; plural: string }>("select term, singular, plural from terminology where company_id = $1", [row!.company_id]));
   const terms = Object.fromEntries(termRows.map((t) => [t.term, { singular: t.singular, plural: t.plural }])) as Ctx["terms"];
+  const recordTypes = await asUser(user.id, (db) => db.q<{ id: string; slug: string; plural: string }>("select id, slug, plural from record_types where company_id = $1 and not archived order by plural", [row!.company_id]));
   const staff = await asService((db) => db.one("select 1 from platform_staff where user_id = $1", [user.id]));
   const grants = row.grants.flat();
   const membership: Membership = {
@@ -75,7 +78,7 @@ export async function requireCtx(): Promise<Ctx> {
   return {
     user, companyId: row.company_id,
     company: { name: row.name, status: row.status, currency: row.currency, timezone: row.timezone, operatingModel: row.operating_model, industry: row.industry },
-    membership, roleNames: row.role_names, modules: row.modules ?? [], planId: row.plan_id, unread, isPlatformStaff: !!staff, terms, externalKind: row.external_kind,
+    membership, roleNames: row.role_names, modules: row.modules ?? [], planId: row.plan_id, unread, isPlatformStaff: !!staff, terms, recordTypes, externalKind: row.external_kind,
     has: (a, r) => row!.status !== "suspended" || a === "view" || r === "billing" ? canRule(unscoped, a, r, { companyId: row!.company_id, ownerId: user.id }) : false,
     can: (a, r, t = {}) => canRule(membership, a, r, { companyId: row!.company_id, ...t }),
   };

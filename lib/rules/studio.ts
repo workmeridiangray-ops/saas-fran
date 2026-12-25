@@ -4,7 +4,7 @@ export type Entity = (typeof ENTITIES)[number];
 export const KINDS = ["text", "number", "date", "select", "checkbox"] as const;
 export type Kind = (typeof KINDS)[number];
 export interface FieldDef { key: string; label: string; kind: Kind; options: string[]; required: boolean }
-export const ENTITY_LABEL: Record<Entity, string> = { branches: "Branches", tasks: "Tasks", tickets: "Tickets" };
+export const ENTITY_LABEL: Record<Entity | "records", string> = { branches: "Branches", tasks: "Tasks", tickets: "Tickets", records: "Records" };
 export const KIND_LABEL: Record<Kind, string> = { text: "Text", number: "Number", date: "Date", select: "Choice from a list", checkbox: "Yes / no" };
 
 /** A stable key from a label: "Seating capacity" -> "seating_capacity". */
