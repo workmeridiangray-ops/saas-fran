@@ -11,6 +11,8 @@ await step("a company with a branch and an employee", async () => {
 await step("the owner defines a record type; it needs two statuses", async () => {
   await owner.goto(BASE + "/studio"); const f = owner.locator('form:has(button:has-text("Add record type"))');
   await f.getByLabel("Name (singular)").fill(T); await f.getByLabel("Name (plural)").fill(PL); await f.getByLabel("Statuses, in order").fill("Only"); await f.getByRole("button", { name: "Add record type" }).click(); await owner.getByText(/at least two statuses/).waitFor();
+  // The page resets the form after the action settles, then restores what was typed; wait for that before typing again.
+  await owner.waitForFunction(() => document.querySelector('textarea[name="statuses"]')?.value === "Only", null, { timeout: 5000 });
   await f.getByLabel("Statuses, in order").fill("Planned, Visited, Reported"); await f.getByRole("button", { name: "Add record type" }).click(); await owner.getByText(/Record type added/).waitFor();
 }, owner);
 await step("a field can be added to the type and appears on its form", async () => {
