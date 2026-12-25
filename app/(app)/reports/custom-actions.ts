@@ -3,7 +3,7 @@ import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
 import { DATASETS, isDataset, validateSpec, type ReportSpec } from "@/lib/rules/report-builder";
-import { loadFields } from "@/lib/studio";
+import { loadDatasetFields } from "@/lib/studio";
 
 function specFromForm(f: FormData): ReportSpec {
   const dataset = str(f, "dataset");
@@ -18,7 +18,7 @@ export async function saveCustomReport(f: FormData) {
     if (!ctx.has("export", DATASETS[spec.dataset].resource)) fail("You don't have permission to export that data.");
     if (name.length < 2) fail("Give the report a name.");
     await asUser(ctx.user.id, async (db) => {
-      const err = validateSpec(spec, await loadFields(db, ctx.companyId, spec.dataset)); if (err) fail(err);
+      const err = validateSpec(spec, await loadDatasetFields(db, ctx.companyId, spec.dataset)); if (err) fail(err);
       await db.q("insert into custom_reports(company_id, name, dataset, columns, filters, sort, descending, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8)",
         [ctx.companyId, name, spec.dataset, spec.columns, JSON.stringify(Object.fromEntries(Object.entries(spec.filters).filter(([, v]) => v))), spec.sort ?? null, !!spec.desc, ctx.user.id]);
     });

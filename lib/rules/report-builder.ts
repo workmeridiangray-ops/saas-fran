@@ -4,9 +4,9 @@
  */
 import type { FieldDef } from "./studio";
 
-export type Dataset = "branches" | "tasks" | "tickets";
+export type Dataset = "branches" | "tasks" | "tickets" | "inspections" | "requisitions";
 export interface Col { id: string; label: string; sql: string }
-interface DatasetDef { label: string; resource: "branches" | "tasks" | "tickets"; from: string; alias: string; statuses: string[]; created: string; cols: Col[] }
+interface DatasetDef { label: string; resource: "branches" | "tasks" | "tickets" | "inspections" | "purchasing"; from: string; alias: string; statuses: string[]; created: string; cols: Col[] }
 
 export const DATASETS: Record<Dataset, DatasetDef> = {
   branches: {
@@ -34,6 +34,24 @@ export const DATASETS: Record<Dataset, DatasetDef> = {
       { id: "number", label: "Number", sql: "t.number" }, { id: "title", label: "Title", sql: "t.title" }, { id: "kind", label: "Type", sql: "t.kind" }, { id: "branch", label: "Branch", sql: "b.name" },
       { id: "status", label: "Status", sql: "t.status" }, { id: "priority", label: "Priority", sql: "t.priority" }, { id: "raised", label: "Raised", sql: "t.created_at" },
       { id: "due", label: "Respond by", sql: "t.due_at" }, { id: "resolved", label: "Resolved", sql: "t.resolved_at" },
+    ],
+  },
+  inspections: {
+    label: "Inspections", resource: "inspections", alias: "i", created: "i.created_at", statuses: ["scheduled", "completed", "cancelled"],
+    from: "inspections i join branches b on b.id = i.branch_id and b.company_id = i.company_id join inspection_templates t on t.id = i.template_id and t.company_id = i.company_id left join profiles p on p.id = i.inspector_id",
+    cols: [
+      { id: "branch", label: "Branch", sql: "b.name" }, { id: "template", label: "Template", sql: "t.name" }, { id: "inspector", label: "Inspector", sql: "coalesce(p.display_name, p.email)" },
+      { id: "status", label: "Status", sql: "i.status" }, { id: "scheduled", label: "Scheduled for", sql: "i.scheduled_for" }, { id: "completed", label: "Completed", sql: "i.completed_at" },
+      { id: "score", label: "Score", sql: "i.score" }, { id: "critical", label: "Critical failure", sql: "i.critical_failed" },
+    ],
+  },
+  requisitions: {
+    label: "Purchase requests", resource: "purchasing", alias: "r", created: "r.created_at", statuses: ["draft", "submitted", "approved", "rejected", "ordered", "closed", "cancelled"],
+    from: "requisitions r join branches b on b.id = r.branch_id and b.company_id = r.company_id join suppliers s on s.id = r.supplier_id and s.company_id = r.company_id left join profiles p on p.id = r.requester_id",
+    cols: [
+      { id: "number", label: "Number", sql: "r.number" }, { id: "branch", label: "Branch", sql: "b.name" }, { id: "supplier", label: "Supplier", sql: "s.name" },
+      { id: "requester", label: "Requested by", sql: "coalesce(p.display_name, p.email)" }, { id: "status", label: "Status", sql: "r.status" },
+      { id: "total", label: "Total (minor units)", sql: "r.total_minor" }, { id: "created", label: "Created", sql: "r.created_at" },
     ],
   },
 };

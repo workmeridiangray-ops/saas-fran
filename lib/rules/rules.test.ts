@@ -484,3 +484,16 @@ describe("record types", () => {
     expect(canMoveRecord("sequential", st, "Open", "Done")).toBe(false); expect(canMoveRecord("free", st, "Open", "Done")).toBe(true); expect(nextStatuses("free", st, "Nope")).toEqual([]);
   });
 });
+
+describe("report builder: more datasets", () => {
+  it("builds inspection and purchase-request reports from their whitelists", () => {
+    const i = buildQuery({ dataset: "inspections", columns: ["branch", "score"], filters: { status: "completed" } });
+    expect(i.sql).toMatch(/^select b\.name, i\.score from inspections i join branches b/); expect(i.params).toEqual(["completed"]);
+    const r = buildQuery({ dataset: "requisitions", columns: ["number", "total"], filters: {}, sort: "total", desc: true });
+    expect(r.sql).toMatch(/order by r\.total_minor desc nulls last$/); expect(r.headers).toEqual(["Number", "Total (minor units)"]);
+  });
+  it("has no custom-field columns on datasets that don't support them", () => {
+    expect(columnCatalog("inspections", []).some((c) => c.id.startsWith("cf:"))).toBe(false);
+    expect(validateSpec({ dataset: "requisitions", columns: ["number"], filters: { status: "open" } })).toMatch(/status/);
+  });
+});

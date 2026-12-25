@@ -3,7 +3,7 @@ import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { guard } from "@/lib/guard";
 import { DATASETS, columnCatalog, isDataset, validateSpec, MAX_COLUMNS, type Dataset } from "@/lib/rules/report-builder";
-import { loadFields } from "@/lib/studio";
+import { loadDatasetFields } from "@/lib/studio";
 import { runSpec } from "@/lib/reports-custom";
 import { saveCustomReport } from "../custom-actions";
 import { Field, FormCard, Select } from "@/components/ui/fields";
@@ -20,7 +20,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
   const sp = await searchParams; const dataset: Dataset = isDataset(sp.dataset ?? "") ? (sp.dataset as Dataset) : "tasks";
   const def = DATASETS[dataset]; const canExport = ctx.has("export", def.resource);
   const cols = sp.col === undefined ? [] : Array.isArray(sp.col) ? sp.col : [sp.col];
-  const custom = await asUser(ctx.user.id, (db) => loadFields(db, ctx.companyId, dataset));
+  const custom = await asUser(ctx.user.id, (db) => loadDatasetFields(db, ctx.companyId, dataset));
   const catalog = columnCatalog(dataset, custom);
   const spec = { dataset, columns: cols, filters: { status: sp.status || undefined, from: sp.from || undefined, to: sp.to || undefined }, sort: sp.sort || undefined, desc: sp.dir === "desc" };
   const problem = sp.go ? validateSpec(spec, custom) : null;

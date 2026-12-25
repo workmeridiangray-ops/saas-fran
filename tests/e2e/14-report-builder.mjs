@@ -32,6 +32,11 @@ await step("a report can be saved, listed and downloaded as CSV with the chosen 
   const lines = res.text.trim().split(/\r?\n/); expect(lines[0] === "Title,Cost code", "header: " + lines[0]); expect(lines.length === 3 && lines[1] === "Check fridge,CC-2" && lines[2] === "Mop floors,CC-1", res.text);
   await owner.goto(BASE + "/reports"); await owner.locator("tr", { hasText: `${RN} (custom)` }).first().waitFor();
 });
+await step("inspections and purchase requests can be reported on too", async () => {
+  await owner.goto(BASE + "/reports/builder?dataset=tasks"); await owner.getByRole("group", { name: "Report about" }).getByRole("link", { name: "Inspections" }).click(); await owner.getByRole("heading", { name: "Inspections report" }).waitFor();
+  await owner.getByLabel("Branch", { exact: true }).check(); await owner.getByLabel("Score").check(); await owner.getByRole("button", { name: "Preview" }).click(); await owner.getByText("Nothing matches these filters.").waitFor();
+  await owner.getByRole("group", { name: "Report about" }).getByRole("link", { name: "Purchase requests" }).click(); await owner.getByRole("heading", { name: "Purchase requests report" }).waitFor(); expect(await owner.getByLabel("Cost code").count() === 0, "custom field offered where none exist");
+});
 await step("a saved custom report can be scheduled and is emailed as a CSV attachment", async () => {
   await owner.goto(BASE + "/reports"); const f = owner.locator('form:has(button:has-text("Schedule"))'); await f.getByLabel("Report").selectOption({ label: `${RN} (custom)` });
   await f.getByLabel(/^Send to/).fill(ownerEmail); await f.getByRole("button", { name: "Schedule" }).click(); await owner.getByText(/Schedule saved/).waitFor();
