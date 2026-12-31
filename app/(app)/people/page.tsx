@@ -45,7 +45,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <PageHeader title="People & access" description="Roles decide what someone can do. Branch scope decides where."
-        actions={<ButtonLink href="/people/roles">Manage roles</ButtonLink>} />
+        actions={<>{ctx.has("configure", "users") && <ButtonLink href="/people/sso">Single sign-on</ButtonLink>}<ButtonLink href="/people/roles">Manage roles</ButtonLink></>} />
       <Flash ok={ok} err={err} />
       <TableWrap label="Members">
         <thead><tr><Th>Person</Th><Th>Role</Th><Th>Scope</Th><Th num>Approval limit</Th><Th>Status</Th><Th><span className="sr-only">Edit</span></Th></tr></thead>

@@ -66,6 +66,7 @@ export async function signIn(f: FormData): Promise<never> {
         await db.q("update identity.users set failed_attempts = failed_attempts + 1, locked_until = case when failed_attempts + 1 >= 5 then now() + interval '15 minutes' else null end where id = $1", [u.id]);
         return { error: "That email and password don't match." };
       }
+      if ((await db.one<{ r: boolean }>("select identity.sso_required($1) r", [email]))!.r) return { error: "Your company requires single sign-on. Use the single sign-on button below." };
       if (!u.email_verified_at) return { error: "Confirm your email first. Use the link we sent, or request a new one on the confirmation page." };
       await db.q("update identity.users set failed_attempts = 0, locked_until = null where id = $1", [u.id]);
       return { userId: u.id, totp: u.totp_enabled };

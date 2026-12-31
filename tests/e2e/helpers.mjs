@@ -15,14 +15,14 @@ export const q = async (sql, p) => (await db.query(sql, p)).rows;
 
 export async function open() {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }); ctx.setDefaultTimeout(12_000);
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   return { browser, ctx, page, errors };
 }
-export async function newUser(browser) { const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }); return { ctx, page: await ctx.newPage() }; }
+export async function newUser(browser) { const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }); ctx.setDefaultTimeout(12_000); return { ctx, page: await ctx.newPage() }; }
 
 let pass = 0; const failures = [];
 export async function step(name, fn, page) {

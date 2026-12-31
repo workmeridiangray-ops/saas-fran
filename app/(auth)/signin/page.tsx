@@ -19,6 +19,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
         <Field label={t("Password")} name="password" type="password" autoComplete="current-password" required />
         <SubmitButton className="w-full" pending={t("Signing in…")}>{t("Sign in")}</SubmitButton>
       </form>
+      <Link className="flex min-h-touch items-center justify-center rounded-md border border-line-strong text-sm font-medium hover:bg-sunken" href={`/sso?next=${encodeURIComponent(next)}`}>{t("Use single sign-on")}</Link>
       <div className="flex justify-between text-sm">
         <Link className="font-medium text-brand" href="/forgot">{t("Forgot password?")}</Link>
         <Link className="font-medium text-brand" href={`/signup?next=${encodeURIComponent(next)}`}>{t("Create account")}</Link>
