@@ -1,0 +1,37 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { asUser } from "@/lib/db";
+import { requireCtx } from "@/lib/ctx";
+import { guard } from "@/lib/guard";
+import { approveChange, declineCampaign, finishStep, joinCampaign, refuseChange, sendResults } from "../../../actions";
+import { Attachments } from "@/components/records/Attachments";
+import { Field, FormCard, TextArea } from "@/components/ui/fields";
+import { SubmitButton } from "@/components/ui/forms";
+import { Flash } from "@/components/ui/flash";
+import { Alert, PageHeader, Panel, Status } from "@/components/ui";
+import type { Step } from "@/lib/rules/campaigns";
+import { formatMinor } from "@/lib/rules/money";
+import { fmtDateTime, titleCase } from "@/lib/format";
+
+export default async function BranchPart({ params, searchParams }: { params: Promise<{ id: string; cb: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
+  const ctx = await requireCtx(); const denied = guard(ctx, "marketing", { module: "marketing", what: "campaigns" }); if (denied) return denied;
+  const { id, cb } = await params; const { ok, err } = await searchParams; if (![id, cb].every((x) => /^[0-9a-f-]{36}$/i.test(x))) notFound();
+  const x = await asUser(ctx.user.id, (db) => db.one<{ id: string; branch: string; status: string; change_request: string | null; change_status: string; change_note: string | null; done: Record<string, { at: string; note: string }>; leads: number | null; sales_minor: string | null; spend_minor: string | null; result_note: string | null; results_at: string | null; campaign: string; steps: Step[]; cstatus: string; started: boolean; mine: boolean; central: boolean }>(
+    "select p.*, b.name branch, c.name campaign, c.steps, c.status cstatus, c.starts_on <= current_date started, app.has_perm(p.company_id,'marketing','edit',null,null,p.branch_id) mine, app.has_perm(p.company_id,'marketing','approve') central from campaign_branches p join branches b on b.id = p.branch_id join campaigns c on c.id = p.campaign_id where p.id = $1 and p.campaign_id = $2 and c.status in ('approved','closed')", [cb, id]));
+  if (!x) notFound(); const running = x.cstatus === "approved", act = running && x.mine, joined = x.status === "accepted", all = x.steps.every((s) => x.done[s.id]), money = (n: string | null) => formatMinor(Number(n ?? 0), ctx.company.currency);
+  const hidden = <><input type="hidden" name="cb" value={cb} /><input type="hidden" name="campaign_id" value={id} /></>;
+  return (
+    <>
+      <nav aria-label="Breadcrumb" className="mb-1 text-sm text-muted"><Link href={`/campaigns/${id}`} className="text-brand underline">{x.campaign}</Link> / {x.branch}</nav>
+      <PageHeader title={`${x.branch}: ${x.campaign}`} description="Read the brief, join, do each step, then send your results." actions={<Status tone={joined ? "ok" : x.status === "declined" ? "danger" : "neutral"}>{x.status === "invited" ? "Not answered" : titleCase(x.status)}</Status>} /><Flash ok={ok} err={err} />
+      {x.change_request && <div className="mb-3 max-w-prose"><Alert tone={x.change_status === "approved" ? "ok" : x.change_status === "refused" ? "danger" : "info"} title={x.change_status === "approved" ? "Change approved" : x.change_status === "refused" ? "Change refused" : "Change waiting for a decision"}>{x.change_request}{x.change_note && <span className="mt-0.5 block">Answer: {x.change_note}</span>}</Alert>
+        {running && x.central && x.change_status === "requested" && <form className="mt-1 flex flex-wrap items-end gap-1">{hidden}<input name="note" aria-label="Answer to the change" placeholder="Answer (needed to refuse)" className="min-h-touch rounded-md border border-line-strong bg-surface px-1.5 text-sm" /><button formAction={approveChange} className="min-h-touch rounded-md bg-brand px-3 text-sm font-medium text-white">Approve change</button><button formAction={refuseChange} className="min-h-touch rounded-md border border-danger px-3 text-sm font-medium text-danger">Refuse</button></form>}</div>}
+      {act && !x.results_at && (x.status !== "accepted" || x.change_status === "refused") && <FormCard title={joined ? "Ask for a different change" : "Take part?"} className="mb-3"><form className="space-y-2">{hidden}<TextArea label="Change you'd like (optional)" name="change" rows={3} hint="For example a local offer, language or date. The central team decides." /><div className="flex gap-1"><button formAction={joinCampaign} className="min-h-touch rounded-md bg-brand px-3 text-sm font-medium text-white">{joined ? "Send" : "Join campaign"}</button>{!joined && x.status !== "declined" && <button formAction={declineCampaign} className="min-h-touch rounded-md border border-line-strong bg-surface px-3 text-sm font-medium">Decline</button>}</div></form></FormCard>}
+      {joined && <div className="grid gap-3 lg:grid-cols-2">
+        <Panel title="Steps">{x.steps.length === 0 ? <p className="text-sm text-muted">No steps were set.</p> : <ol className="space-y-2">{x.steps.map((s) => { const done = x.done[s.id]; return <li key={s.id} className="text-sm"><div className="flex items-center justify-between gap-2"><span className="font-medium">{s.text}</span>{done && <Status tone="ok">Done</Status>}</div>{done ? <p className="text-xs text-muted">{fmtDateTime(done.at, ctx.company.timezone)}{done.note ? ` · ${done.note}` : ""}</p> : act && <form action={finishStep} className="mt-0.5 flex flex-wrap items-end gap-1">{hidden}<input type="hidden" name="step" value={s.id} /><input name="note" aria-label={`Note for ${s.text}`} placeholder="Note (optional)" className="min-h-touch rounded-md border border-line-strong bg-surface px-1.5 text-sm" /><SubmitButton variant="secondary" pending="…">Mark done<span className="sr-only"> for {s.text}</span></SubmitButton>{s.proof && <span className="text-xs text-muted">Attach proof first</span>}</form>}</li>; })}</ol>}</Panel>
+        <Attachments ctx={ctx} table="campaign_branches" id={cb} back={`/campaigns/${id}/branch/${cb}`} canUpload={act} title="Proof" />
+        {x.results_at ? <Panel title="Results"><dl className="grid grid-cols-3 gap-2 text-sm"><div><dt className="text-muted">Enquiries</dt><dd className="font-medium">{x.leads}</dd></div><div><dt className="text-muted">Sales</dt><dd className="font-medium">{money(x.sales_minor)}</dd></div><div><dt className="text-muted">Spend</dt><dd className="font-medium">{money(x.spend_minor)}</dd></div></dl>{x.result_note && <p className="mt-1 text-sm">{x.result_note}</p>}</Panel> : null}
+        {act && (all && x.started ? <FormCard title={x.results_at ? "Correct the results" : "Send results"}><form action={sendResults} className="space-y-2">{hidden}<div className="grid gap-2 sm:grid-cols-3"><Field label="Enquiries" name="leads" type="number" min={0} required defaultValue={x.leads ?? ""} /><Field label={`Sales (${ctx.company.currency})`} name="sales" inputMode="decimal" defaultValue={x.sales_minor ? (Number(x.sales_minor) / 100).toFixed(2) : ""} /><Field label={`Spend (${ctx.company.currency})`} name="spend" inputMode="decimal" defaultValue={x.spend_minor ? (Number(x.spend_minor) / 100).toFixed(2) : ""} /></div><Field label="What worked, what didn't" name="note" defaultValue={x.result_note ?? ""} /><SubmitButton pending="Sending…">Send results</SubmitButton></form></FormCard> : !x.results_at && <p className="text-sm text-muted">You can send results once the campaign has started and every step is done.</p>)}</div>}
+    </>
+  );
+}

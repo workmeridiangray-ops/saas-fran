@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   Bell, BookOpen, Box, CheckSquare, ChartColumn, ClipboardCheck, Coins, CreditCard, GraduationCap, ListChecks, ListTodo, LayoutDashboard,
-  LifeBuoy, Menu, Network, Search, ShieldCheck, ShoppingCart, Store, Users, Wrench, ChevronsUpDown, LogOut, UserCog, Rocket, Handshake, Plug, CalendarDays, SlidersHorizontal, type LucideIcon,
+  LifeBuoy, Menu, Network, Search, ShieldCheck, ShoppingCart, Store, Users, Wrench, ChevronsUpDown, LogOut, UserCog, Rocket, Handshake, Plug, CalendarDays, SlidersHorizontal, Megaphone, Factory, Clock, type LucideIcon,
 } from "lucide-react";
 import { NAV } from "@/lib/nav";
 import type { Ctx } from "@/lib/ctx";
@@ -12,7 +12,7 @@ import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 
 const ICONS: Record<string, LucideIcon> = {
   layout: LayoutDashboard, check: CheckSquare, list: ListTodo, ticks: ListChecks, clipboard: ClipboardCheck, book: BookOpen, life: LifeBuoy,
-  store: Store, tree: Network, wrench: Wrench, users: Users, cap: GraduationCap, cart: ShoppingCart, coins: Coins, chart: ChartColumn, card: CreditCard, shield: ShieldCheck, box: Box, rocket: Rocket, handshake: Handshake, plug: Plug, calendar: CalendarDays, sliders: SlidersHorizontal,
+  store: Store, tree: Network, wrench: Wrench, users: Users, cap: GraduationCap, cart: ShoppingCart, coins: Coins, chart: ChartColumn, card: CreditCard, shield: ShieldCheck, box: Box, rocket: Rocket, handshake: Handshake, plug: Plug, calendar: CalendarDays, sliders: SlidersHorizontal, megaphone: Megaphone, factory: Factory, clock: Clock,
 };
 
 function NavList({ ctx, t }: { ctx: Ctx; t: (s: string) => string }) {

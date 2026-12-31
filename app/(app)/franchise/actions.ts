@@ -37,7 +37,7 @@ export async function addCheck(f: FormData) {
 export async function setCheck(f: FormData) {
   const ctx = await requireCtx(); const id = uuid(f, "id"), applicant = uuid(f, "applicant_id"); const status = str(f, "status");
   return run(`/franchise/${applicant}`, `/franchise/${applicant}`, "Check updated.", async () => {
-    if (!["open", "received", "verified", "rejected"].includes(status)) fail("Unknown status.");
+    if (!["open", "received", "verified", "rejected"].includes(status)) fail("Unknown status."); if (status === "rejected" && str(f, "note").length < 3) fail("Say why the check was rejected.");
     await asUser(ctx.user.id, (db) => db.q("update applicant_checks set status = $2, note = nullif($3,'') where id = $1", [id, status, str(f, "note")]));
   });
 }
