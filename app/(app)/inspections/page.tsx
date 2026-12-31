@@ -26,7 +26,7 @@ export default async function Inspections({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Inspections" description="Scheduled audits with weighted scoring, findings and verified corrections."
-        actions={ctx.has("create", "inspections") ? <ButtonLink href="/inspections/new" variant="primary">Schedule inspection</ButtonLink> : undefined} />
+        actions={<>{/* a full page load, so the offline page and its service worker start on their own */}<a href="/offline" className="inline-flex min-h-touch items-center rounded-md border border-line-strong bg-surface px-3 text-sm font-medium hover:bg-sunken">Work offline</a>{ctx.has("create", "inspections") && <ButtonLink href="/inspections/new" variant="primary">Schedule inspection</ButtonLink>}</>} />
       <Flash ok={ok} err={err} />
       <div className="mb-2 flex flex-wrap gap-1">{tabLink("inspections", "Inspections")}{tabLink("findings", "Findings")}{tabLink("actions", "Corrective actions")}{tabLink("templates", "Templates")}</div>
       {tab === "inspections" && (d.ins.length === 0 ? <StateMessage title="No inspections yet" actions={ctx.has("create", "inspections") ? <ButtonLink href="/inspections/new" variant="primary">Schedule one</ButtonLink> : undefined}>A starter template, “General branch inspection”, is ready to use. Schedule it for a branch and assign an inspector.</StateMessage> : (

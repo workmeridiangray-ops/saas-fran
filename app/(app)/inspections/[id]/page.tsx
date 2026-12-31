@@ -7,7 +7,7 @@ import { completeInspection } from "../actions";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
 import { Alert, PageHeader, Panel, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
-import { fmtDate, titleCase } from "@/lib/format";
+import { fmtDate, fmtDateTime, titleCase } from "@/lib/format";
 import type { TemplateItem } from "@/lib/rules/inspection";
 
 const SEV: Record<string, Tone> = { minor: "neutral", major: "warn", critical: "danger" };
@@ -17,7 +17,7 @@ export default async function InspectionPage({ params, searchParams }: { params:
   const { id } = await params; const { ok, err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
-    const i = await db.one<{ id: string; status: string; scheduled_for: string; completed_at: string | null; score: string | null; critical_failed: boolean; answers: { answers?: Record<string, string>; comments?: Record<string, string> }; inspector_id: string; branch: string; template: string; items: TemplateItem[] }>(
+    const i = await db.one<{ id: string; status: string; scheduled_for: string; completed_at: string | null; offline: boolean; performed_at: string | null; score: string | null; critical_failed: boolean; answers: { answers?: Record<string, string>; comments?: Record<string, string> }; inspector_id: string; branch: string; template: string; items: TemplateItem[] }>(
       "select i.*, b.name branch, t.name template, t.items from inspections i join branches b on b.id = i.branch_id join inspection_templates t on t.id = i.template_id where i.id = $1", [id]);
     return i ? { i, findings: await db.q<{ id: string; text: string; severity: string; status: string }>("select id, text, severity, status from findings where inspection_id = $1 order by created_at", [id]) } : null;
   });
@@ -26,7 +26,7 @@ export default async function InspectionPage({ params, searchParams }: { params:
   return (
     <>
       <nav aria-label="Breadcrumb" className="mb-1 text-sm text-muted"><Link href="/inspections" className="text-brand">Inspections</Link> / {i.branch}</nav>
-      <PageHeader title={`${i.template} · ${i.branch}`} description={`Scheduled ${fmtDate(i.scheduled_for)}`} actions={<Status tone={i.status === "completed" ? "ok" : "info"}>{titleCase(i.status)}</Status>} />
+      <PageHeader title={`${i.template} · ${i.branch}`} description={`Scheduled ${fmtDate(i.scheduled_for)}${i.offline && i.performed_at ? ` · done offline ${fmtDateTime(i.performed_at, ctx.company.timezone)}, synced ${fmtDateTime(i.completed_at, ctx.company.timezone)}` : ""}`} actions={<Status tone={i.status === "completed" ? "ok" : "info"}>{titleCase(i.status)}</Status>} />
       <Flash ok={ok} err={err} />
       {i.status === "completed" && (
         <div className="mb-3 space-y-2"><Panel><p className="text-sm text-muted">Score</p><p className="text-3xl font-semibold tabular-nums">{Number(i.score)}%</p>{i.critical_failed && <Alert tone="danger" title="Critical failure">The score is capped at 70% because a critical item failed.</Alert>}</Panel>

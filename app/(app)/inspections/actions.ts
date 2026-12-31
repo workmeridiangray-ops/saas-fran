@@ -2,7 +2,8 @@
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
-import { parseItems, scoreInspection, severityOf, type Answer, type TemplateItem } from "@/lib/rules/inspection";
+import { parseItems, type TemplateItem } from "@/lib/rules/inspection";
+import { completeAs } from "@/lib/inspections-complete";
 
 export async function createTemplate(f: FormData) {
   const ctx = await requireCtx();
@@ -28,19 +29,8 @@ export async function scheduleInspection(f: FormData) {
 export async function completeInspection(f: FormData) {
   const ctx = await requireCtx(); const id = uuid(f, "id");
   return run(`/inspections/${id}`, `/inspections/${id}`, "Inspection completed. Findings were raised for each failed item.", async () => {
-    await asUser(ctx.user.id, async (db) => {
-      const ins = await db.one<{ status: string; inspector_id: string; branch_id: string; items: TemplateItem[] }>("select i.status, i.inspector_id, i.branch_id, t.items from inspections i join inspection_templates t on t.id = i.template_id where i.id = $1 for update of i", [id]);
-      if (!ins) fail("That inspection wasn't found."); if (ins!.status !== "scheduled") fail("This inspection was already completed.");
-      if (ins!.inspector_id !== ctx.user.id && !ctx.has("approve", "inspections")) fail("Only the assigned inspector can complete it.");
-      const answers: Record<string, Answer> = {}; const comments: Record<string, string> = {};
-      for (const it of ins!.items) { const a = str(f, `a:${it.id}`) as Answer; if (["pass", "fail", "na"].includes(a)) answers[it.id] = a; comments[it.id] = str(f, `c:${it.id}`); }
-      const r = scoreInspection(ins!.items, answers);
-      if (r.unanswered.length) fail(`Answer every item. Still open: ${ins!.items.filter((i) => r.unanswered.includes(i.id)).map((i) => i.text).join("; ")}.`);
-      const noComment = r.failed.filter((i) => comments[i.id]!.length < 3);
-      if (noComment.length) fail(`Say what you found for each failed item: ${noComment.map((i) => i.text).join("; ")}.`);
-      await db.q("update inspections set status='completed', completed_at=now(), answers=$2, score=$3, critical_failed=$4 where id=$1", [id, JSON.stringify({ answers, comments }), r.score, r.criticalFailed]);
-      for (const it of r.failed) await db.q("insert into findings(company_id, inspection_id, branch_id, item_id, text, severity, comment) values ($1,$2,$3,$4,$5,$6,$7)", [ctx.companyId, id, ins!.branch_id, it.id, it.text, severityOf(it), comments[it.id]]);
-    });
+    await asUser(ctx.user.id, (db) => completeAs(db, { userId: ctx.user.id, companyId: ctx.companyId, mayApprove: ctx.has("approve", "inspections") }, id, {
+      answers: Object.fromEntries([...f.entries()].filter(([k]) => k.startsWith("a:")).map(([k, v]) => [k.slice(2), v])), comments: Object.fromEntries([...f.entries()].filter(([k]) => k.startsWith("c:")).map(([k, v]) => [k.slice(2), v])) }));
   });
 }
 
