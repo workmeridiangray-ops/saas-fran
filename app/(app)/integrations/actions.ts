@@ -13,7 +13,7 @@ export async function createKey(_p: Once, f: FormData): Promise<Once> {
   const ctx = await requireCtx();
   try {
     const name = str(f, "name"); if (name.length < 2) return { error: "Give the key a name so you can recognise it later." };
-    const scopes = SCOPES.map(([s]) => s).filter((s) => f.get(s) === "on"); if (scopes.length === 0) return { error: "Choose what the key may read." };
+    const scopes = SCOPES.map(([s]) => s).filter((s) => f.get(s) === "on"); if (scopes.length === 0) return { error: "Choose what the key may do." };
     const k = newApiKey();
     await asUser(ctx.user.id, (db) => db.q("insert into api_keys(company_id, name, prefix, key_hash, scopes, created_by) values ($1,$2,$3,$4,$5,$6)", [ctx.companyId, name, k.prefix, k.hash, scopes, ctx.user.id]));
     return { secret: k.raw, label: "API key" };

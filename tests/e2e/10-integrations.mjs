@@ -19,7 +19,7 @@ await step("owner on the Scale plan with two branches", async () => {
 });
 await step("an API key is created and its secret is shown once", async () => {
   await owner.goto(BASE + "/integrations"); const f = owner.locator('form:has(button:has-text("Create key"))');
-  await f.getByLabel(/^Name/).fill("Dashboard"); await f.getByRole("button", { name: "Create key" }).click(); await owner.getByText("Choose what the key may read.").waitFor();
+  await f.getByLabel(/^Name/).fill("Dashboard"); await f.getByRole("button", { name: "Create key" }).click(); await owner.getByText("Choose what the key may do.").waitFor();
   await f.getByLabel("Branches").check(); await f.getByRole("button", { name: "Create key" }).click(); await owner.getByText(/Copy the API key now/).waitFor();
   key = await owner.getByLabel("Your new API key").inputValue(); expect(/^nmk_[0-9a-f]{8}_/.test(key), "odd key: " + key);
   await owner.goto(BASE + "/integrations"); expect(!(await owner.content()).includes(key), "the secret is still on the page after leaving it");

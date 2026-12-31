@@ -32,7 +32,7 @@ export default async function Integrations({ searchParams }: { searchParams: Pro
               {k.revoked_at ? <Status tone="neutral">Revoked</Status> : edit && <form action={revokeKey}><input type="hidden" name="id" value={k.id} /><SubmitButton variant="danger" pending="…">Revoke</SubmitButton></form>}</li>)}</ul>)}
             <p className="mt-2 text-xs text-muted">Use: <code>curl -H "Authorization: Bearer KEY" {"{your address}"}/api/v1/branches</code>. Also <code>tasks</code>, <code>tickets</code>, <code>requisitions</code>. Read-only, 120 requests a minute, paged with <code>?after=</code>.</p></Panel>
           {edit && <FormCard title="New API key"><OnceForm action={createKey} button="Create key"><Field label="Name" name="name" required placeholder="Reporting dashboard" />
-            <fieldset><legend className="mb-0.5 text-sm font-medium">May read</legend><div className="grid gap-0.5 sm:grid-cols-2">{SCOPES.map(([s, l]) => <label key={s} className="flex min-h-touch items-center gap-1 text-sm"><input type="checkbox" name={s} />{l}</label>)}</div></fieldset></OnceForm></FormCard>}
+            <fieldset><legend className="mb-0.5 text-sm font-medium">What the key may do</legend><div className="grid gap-0.5 sm:grid-cols-2">{SCOPES.map(([s, l]) => <label key={s} className="flex min-h-touch items-center gap-1 text-sm"><input type="checkbox" name={s} />{s.startsWith("read:") ? `Read ${l.toLowerCase()}` : l}</label>)}</div></fieldset></OnceForm></FormCard>}
         </div>
         <div className="space-y-2">
           <Panel title="Webhooks">{d.hooks.length === 0 ? <p className="text-sm text-muted">No webhooks yet.</p> : (

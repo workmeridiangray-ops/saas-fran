@@ -3,7 +3,7 @@ export const ES: Record<string, string> = {
   // navigation groups and items
   "Operations": "Operaciones", "Network": "Red", "People": "Personas", "Purchasing": "Compras", "Finance": "Finanzas", "Reports": "Informes", "Settings": "Ajustes",
   "Command centre": "Centro de mando", "Approvals": "Aprobaciones", "Tasks": "Tareas", "Checklists": "Listas de control", "Inspections": "Inspecciones", "Knowledge": "Conocimiento", "Tickets": "Tickets",
-  "Branches": "Sucursales", "Organisation": "Organización", "Franchise": "Franquicia", "Opening projects": "Proyectos de apertura", "Assets & licences": "Activos y licencias", "Campaigns": "Campañas",
+  "Branches": "Sucursales", "Organisation": "Organización", "Franchise": "Franquicia", "Opening projects": "Proyectos de apertura", "Assets & licences": "Activos y licencias", "Campaigns": "Campañas", "Industry tools": "Herramientas del sector",
   "People & access": "Personas y acceso", "Roster & leave": "Turnos y ausencias", "Training": "Formación", "Stock": "Existencias", "Sales & royalties": "Ventas y regalías",
   "Reports & exports": "Informes y exportaciones", "Plan & billing": "Plan y facturación", "Configuration studio": "Estudio de configuración", "Integrations": "Integraciones", "Audit log": "Registro de auditoría",
   // shell
