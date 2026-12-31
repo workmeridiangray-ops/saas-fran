@@ -97,3 +97,27 @@ export async function cancelRequisition(f: FormData) {
 
 export async function saveRequisitionDraft(f: FormData) { return createReq(f, false); }
 export async function submitNewRequisition(f: FormData) { return createReq(f, true); }
+
+export async function createQuoteRequest(f: FormData) {
+  const ctx = await requireCtx(); const ids = (k: string) => f.getAll(k).map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+  return run("/purchasing/quotes/new", "/purchasing?tab=quotes", "Quote request sent.", async () => {
+    const title = str(f, "title"), due = str(f, "needed_by"), suppliers = ids("supplier"), contractors = ids("contractor"); if (title.length < 3) fail("Say what you need."); if (suppliers.length + contractors.length === 0) fail("Choose at least one supplier or contractor to ask.");
+    const id = await asUser(ctx.user.id, async (db) => {
+      const n = (await db.one<{ n: string }>("select app.next_number($1,'quote_request','RFQ') n", [ctx.companyId]))!.n;
+      const r = (await db.one<{ id: string }>("insert into quote_requests(company_id, branch_id, number, title, details, needed_by, created_by) values ($1,$2,$3,$4,$5,$6,$7) returning id", [ctx.companyId, str(f, "branch_id") || null, n, title, str(f, "details").slice(0, 4000), /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null, ctx.user.id]))!.id;
+      for (const s of suppliers) await db.q("select public.invite_quote($1,$2,null)", [r, s]); for (const c of contractors) await db.q("select public.invite_quote($1,null,$2)", [r, c]);
+      return r;
+    });
+    return `/purchasing/quotes/${id}`;
+  });
+}
+const settle = (f: FormData, quote: string | null, msg: string) => { const id = uuid(f, "request_id"); return run(`/purchasing/quotes/${id}`, `/purchasing/quotes/${id}`, msg, async () => { const ctx = await requireCtx(); await asUser(ctx.user.id, (db) => db.q("select public.decide_quote($1,$2)", [id, quote])); }); };
+export async function acceptQuote(f: FormData) { return settle(f, uuid(f, "quote_id"), "Quote accepted. Everyone who was asked has been told."); }
+export async function closeQuoteRequest(f: FormData) { return settle(f, null, "Request closed without choosing a quote."); }
+
+const decideInvoice = (f: FormData, to: string, msg: string) => { const po = uuid(f, "po_id"); return run(`/purchasing/orders/${po}`, `/purchasing/orders/${po}`, msg, async () => {
+  const ctx = await requireCtx(); const note = str(f, "note"); if (to === "rejected" && note.length < 3) fail("Say why, so the supplier can correct it.");
+  await asUser(ctx.user.id, (db) => db.q("select public.decide_supplier_invoice($1,$2,$3)", [uuid(f, "id"), to, note])); }); };
+export async function approveInvoice(f: FormData) { return decideInvoice(f, "approved", "Invoice approved for payment."); }
+export async function rejectInvoice(f: FormData) { return decideInvoice(f, "rejected", "Invoice sent back to the supplier."); }
+export async function payInvoice(f: FormData) { return decideInvoice(f, "paid", "Marked as paid. The supplier has been told."); }
