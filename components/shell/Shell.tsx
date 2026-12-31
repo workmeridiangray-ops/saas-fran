@@ -17,7 +17,7 @@ const ICONS: Record<string, LucideIcon> = {
 
 function NavList({ ctx, t }: { ctx: Ctx; t: (s: string) => string }) {
   const groups = NAV.map((g) => ({
-    ...g, items: g.items.filter((i) => ctx.has("view", i.resource) && (!i.module || ctx.modules.includes(i.module))),
+    ...g, items: g.items.filter((i) => ctx.has(i.action ?? "view", i.resource) && (!i.module || ctx.modules.includes(i.module))),
   })).filter((g) => g.items.length > 0);
   if (ctx.recordTypes.length > 0 && ctx.has("view", "records")) groups.splice(Math.min(groups.length, 5), 0, { label: "Records", items: ctx.recordTypes.map((r) => ({ label: r.plural, href: `/records/${r.slug}`, resource: "records" as const, icon: "ticks" })) });
   // Outside people see their portal and only the few screens their role allows.

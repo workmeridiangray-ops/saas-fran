@@ -1,6 +1,6 @@
-import type { Resource } from "@/lib/rules/permissions";
+import type { Action, Resource } from "@/lib/rules/permissions";
 
-export interface NavItem { label: string; href: string; resource: Resource; module?: string; icon: string; term?: "branch" | "task" | "ticket" }
+export interface NavItem { label: string; href: string; resource: Resource; module?: string; /** Needed to see it, when viewing the resource isn't enough. */ action?: Action; icon: string; term?: "branch" | "task" | "ticket" }
 export interface NavGroup { label: string; items: NavItem[] }
 
 /** Groups follow brief B3. An item shows only if the role can view it and the plan includes its module. */
@@ -26,6 +26,8 @@ export const NAV: NavGroup[] = [
   { label: "People", items: [
     { label: "People & access", href: "/people", resource: "users", module: "people", icon: "users" },
     { label: "Roster & leave", href: "/roster", resource: "people", module: "people", icon: "calendar" },
+    { label: "Time clock", href: "/time", resource: "people", module: "payroll", icon: "clock" },
+    { label: "Payroll", href: "/payroll", resource: "people", action: "sensitive", module: "payroll", icon: "coins" },
     { label: "Training", href: "/training", resource: "training", module: "training", icon: "cap" },
   ]},
   { label: "Purchasing", items: [{ label: "Purchasing", href: "/purchasing", resource: "purchasing", module: "purchasing", icon: "cart" },
