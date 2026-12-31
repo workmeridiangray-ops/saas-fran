@@ -434,7 +434,7 @@ describe("configuration studio", () => {
   it("splits and de-duplicates options", () => { expect(parseOptions("a, b\nb ,c,,")).toEqual(["a", "b", "c"]); });
 });
 
-import { buildQuery, validateSpec, columnCatalog } from "./report-builder";
+import { buildQuery, validateSpec, columnCatalog, recordDataset } from "./report-builder";
 describe("custom report builder", () => {
   const base = { dataset: "tasks" as const, columns: ["title", "status"], filters: {} };
   it("builds a query only from whitelisted columns", () => {
@@ -490,10 +490,26 @@ describe("report builder: more datasets", () => {
     const i = buildQuery({ dataset: "inspections", columns: ["branch", "score"], filters: { status: "completed" } });
     expect(i.sql).toMatch(/^select b\.name, i\.score from inspections i join branches b/); expect(i.params).toEqual(["completed"]);
     const r = buildQuery({ dataset: "requisitions", columns: ["number", "total"], filters: {}, sort: "total", desc: true });
-    expect(r.sql).toMatch(/order by r\.total_minor desc nulls last$/); expect(r.headers).toEqual(["Number", "Total (minor units)"]);
+    expect(r.sql).toMatch(/order by q\.total_minor desc nulls last$/); expect(r.headers).toEqual(["Number", "Total"]);
   });
   it("has no custom-field columns on datasets that don't support them", () => {
     expect(columnCatalog("inspections", []).some((c) => c.id.startsWith("cf:"))).toBe(false);
     expect(validateSpec({ dataset: "requisitions", columns: ["number"], filters: { status: "open" } })).toMatch(/status/);
+  });
+});
+
+describe("report builder: totals by group", () => {
+  const g = (group: object, o: object = {}) => ({ dataset: "tasks", columns: [], filters: {}, group: group as never, ...o });
+  it("counts, adds up money in whole units, and groups dates by month", () => {
+    expect(buildQuery(g({ by: "status", measure: "count" })).sql).toMatch(/^select coalesce\(\(t\.status\)::text, '\(none\)'\), count\(\*\)::int from tasks t .* group by 1 order by 2 desc/);
+    const m = buildQuery(g({ by: "created", measure: "sum", of: "total" }, { dataset: "requisitions" })); expect(m.sql).toMatch(/to_char\(q\.created_at, 'YYYY-MM'\)/); expect(m.sql).toMatch(/round\(sum\(q\.total_minor\) \/ 100\.0, 2\)/); expect(m.sql).toMatch(/order by 1$/); expect(m.types[1]).toBe("money");
+  });
+  it("refuses anything off the lists", () => {
+    expect(validateSpec(g({ by: "status; drop table x", measure: "count" }))).toMatch(/group by/); expect(validateSpec(g({ by: "status", measure: "max" }))).toMatch(/measure/);
+    expect(validateSpec(g({ by: "status", measure: "sum", of: "title" }))).toMatch(/number/); expect(validateSpec(g({ by: "total", measure: "count" }, { dataset: "requisitions" }))).toMatch(/group by/);
+  });
+  it("reports on a company's own record type by its database id only", () => {
+    const def = recordDataset({ id: "11111111-1111-1111-1111-111111111111", plural: "Visits", statuses: ["Planned", "Done"] });
+    expect(buildQuery({ dataset: "record:visits", columns: ["number"], filters: { status: "Done" } }, [], undefined, def).params).toEqual(["Done"]); expect(() => recordDataset({ id: "x' or 1=1", plural: "", statuses: [] })).toThrow(); expect(validateSpec({ dataset: "record:visits", columns: ["number"], filters: {} })).toMatch(/what the report is about/);
   });
 });
