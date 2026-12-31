@@ -1,4 +1,4 @@
-import { getT } from "@/lib/i18n";
+import { loadLocale, pageTitle, tr } from "@/lib/t";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { asUser } from "@/lib/db";
@@ -9,11 +9,12 @@ import { Button, ButtonLink, PageHeader, StateMessage, Status, TableWrap, Td, Th
 import { SavedViews } from "@/components/ui/SavedViews";
 import { BRANCH_LABEL, type BranchStatus } from "@/lib/rules/branch-lifecycle";
 
-export const metadata = { title: "Branches" };
+export const generateMetadata = pageTitle("Branches");
 const TONE: Record<BranchStatus, Tone> = { planned: "neutral", opening: "info", active: "ok", suspended: "warn", closing: "warn", closed: "neutral" };
 
 export default async function BranchesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; sort?: string; ok?: string; err?: string }> }) {
-  const ctx = await requireCtx(); const { t } = await getT(); const denied = guard(ctx, "branches", { what: "branches" }); if (denied) return denied;
+  await loadLocale();
+  const ctx = await requireCtx(); const denied = guard(ctx, "branches", { what: tr("branches") }); if (denied) return denied;
   const { q = "", status = "", sort = "name", ok, err } = await searchParams;
   const order = { name: "b.name", code: "b.code", tasks: "open_tasks desc", score: "last_score desc nulls last" }[sort] ?? "b.name";
   const rows = await asUser(ctx.user.id, (db) => db.q<{ id: string; name: string; code: string; status: BranchStatus; ownership: string; region: string | null; brand: string | null; partner: string | null; open_tasks: string; last_score: string | null }>(
@@ -30,47 +31,47 @@ export default async function BranchesPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title={ctx.terms.branch?.plural ?? t("Branches")} description={`${total} location${total === 1 ? "" : "s"} in ${ctx.company.name}.`}
-        actions={canAdd ? <ButtonLink href="/branches/new" variant="primary">Add branch</ButtonLink> : undefined} />
+      <PageHeader title={ctx.terms.branch?.plural ?? tr("Branches")} description={tr("{0} location{1} in {2}.", total, total === 1 ? "" : "s", ctx.company.name)}
+        actions={canAdd ? <ButtonLink href="/branches/new" variant="primary">{tr("Add branch")}</ButtonLink> : undefined} />
       <Flash ok={ok} err={err} />
       <SavedViews ctx={ctx} page="/branches" query={new URLSearchParams({ ...(q && { q }), ...(status && { status }), ...(sort !== "name" && { sort }) }).toString()} />
-      <form className="mb-2 flex flex-wrap items-end gap-1.5" role="search" aria-label="Filter branches">
+      <form className="mb-2 flex flex-wrap items-end gap-1.5" role="search" aria-label={tr("Filter branches")}>
         <div className="relative">
-          <label htmlFor="q" className="mb-0.5 block text-xs font-medium text-muted">Search</label>
+          <label htmlFor="q" className="mb-0.5 block text-xs font-medium text-muted">{tr("Search")}</label>
           <Search aria-hidden size={16} className="pointer-events-none absolute bottom-[0.9rem] left-1.5 text-muted" />
-          <input id="q" name="q" defaultValue={q} placeholder="Name, code, region, partner" className="min-h-touch w-[16rem] rounded-md border border-line-strong bg-surface pl-4 pr-1.5 text-sm" />
+          <input id="q" name="q" defaultValue={q} placeholder={tr("Name, code, region, partner")} className="min-h-touch w-[16rem] rounded-md border border-line-strong bg-surface pl-4 pr-1.5 text-sm" />
         </div>
         <div>
-          <label htmlFor="status" className="mb-0.5 block text-xs font-medium text-muted">Status</label>
+          <label htmlFor="status" className="mb-0.5 block text-xs font-medium text-muted">{tr("Status")}</label>
           <select id="status" name="status" defaultValue={status} className="min-h-touch rounded-md border border-line-strong bg-surface px-1.5 text-sm">
-            <option value="">All statuses</option>{Object.entries(BRANCH_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <option value="">{tr("All statuses")}</option>{Object.entries(BRANCH_LABEL).map(([k, v]) => <option key={k} value={k}>{tr(v)}</option>)}
           </select>
         </div>
         <input type="hidden" name="sort" value={sort} />
-        <Button type="submit">Apply</Button>
-        {(q || status) && <Link href="/branches" className="min-h-touch content-center text-sm font-medium text-brand">Clear filters</Link>}
+        <Button type="submit">{tr("Apply")}</Button>
+        {(q || status) && <Link href="/branches" className="min-h-touch content-center text-sm font-medium text-brand">{tr("Clear filters")}</Link>}
       </form>
       {rows.length === 0 ? (
-        total === 0 ? <StateMessage title="No branches yet" actions={canAdd ? <ButtonLink href="/branches/new" variant="primary">Add your first branch</ButtonLink> : undefined}>Branches are the locations you manage: outlets, kitchens, offices or service centres. Add one to start assigning tasks, inspections and purchasing.</StateMessage>
-          : <StateMessage title="No branches match" actions={<ButtonLink href="/branches">Clear filters</ButtonLink>}>Nothing matched{q && ` “${q}”`}{status && ` with status ${status}`}. Check the spelling or remove a filter.</StateMessage>
+        total === 0 ? <StateMessage title={tr("No branches yet")} actions={canAdd ? <ButtonLink href="/branches/new" variant="primary">{tr("Add your first branch")}</ButtonLink> : undefined}>{tr("Branches are the locations you manage: outlets, kitchens, offices or service centres. Add one to start assigning tasks, inspections and purchasing.")}</StateMessage>
+          : <StateMessage title={tr("No branches match")} actions={<ButtonLink href="/branches">{tr("Clear filters")}</ButtonLink>}>{tr("Nothing matched{0}{1}. Check the spelling or remove a filter.", q && ` “${q}”`, status && tr(" with status {0}", status))}</StateMessage>
       ) : (
-        <TableWrap label="Branches">
-          <caption className="sr-only">Branches, sortable by name, code, open tasks and last inspection score</caption>
-          <thead><tr><Th><Link href={sortHref("name")}>Branch</Link></Th><Th>Region · brand</Th><Th>Ownership</Th><Th>Status</Th><Th num><Link href={sortHref("tasks")}>Open tasks</Link></Th><Th num><Link href={sortHref("score")}>Last score</Link></Th></tr></thead>
+        <TableWrap label={tr("Branches")}>
+          <caption className="sr-only">{tr("Branches, sortable by name, code, open tasks and last inspection score")}</caption>
+          <thead><tr><Th><Link href={sortHref("name")}>{tr("Branch")}</Link></Th><Th>{tr("Region · brand")}</Th><Th>{tr("Ownership")}</Th><Th>{tr("Status")}</Th><Th num><Link href={sortHref("tasks")}>{tr("Open tasks")}</Link></Th><Th num><Link href={sortHref("score")}>{tr("Last score")}</Link></Th></tr></thead>
           <tbody>
             {rows.map((b) => (
               <tr key={b.id} className="hover:bg-canvas">
                 <Td><Link href={`/branches/${b.id}`} className="font-medium text-brand">{b.name}</Link><span className="block text-xs text-muted">{b.code}</span></Td>
                 <Td>{[b.region, b.brand].filter(Boolean).join(" · ") || "—"}</Td>
-                <Td>{b.ownership === "franchise" ? "Franchise" : "Company"}{b.partner && <span className="block text-xs text-muted">{b.partner}</span>}</Td>
-                <Td><Status tone={TONE[b.status]}>{BRANCH_LABEL[b.status]}</Status></Td>
+                <Td>{b.ownership === "franchise" ? tr("Franchise") : tr("Company")}{b.partner && <span className="block text-xs text-muted">{b.partner}</span>}</Td>
+                <Td><Status tone={TONE[b.status]}>{tr(BRANCH_LABEL[b.status])}</Status></Td>
                 <Td num>{b.open_tasks}</Td><Td num>{b.last_score === null ? "—" : `${Number(b.last_score)}%`}</Td>
               </tr>
             ))}
           </tbody>
         </TableWrap>
       )}
-      <p className="mt-1 text-xs text-muted">Showing {rows.length} of {total}. Search, filter and sort live in the address, so you return here after opening a record.</p>
+      <p className="mt-1 text-xs text-muted">{tr("Showing {0} of {1}. Search, filter and sort live in the address, so you return here after opening a record.", rows.length, total)}</p>
     </>
   );
 }

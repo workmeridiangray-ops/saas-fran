@@ -1,5 +1,6 @@
+import { dateLocale } from "@/lib/format";
+import { loadLocale, pageTitle, tr } from "@/lib/t";
 import { redirect } from "next/navigation";
-import { getT } from "@/lib/i18n";
 import Link from "next/link";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
@@ -7,12 +8,13 @@ import { Flash } from "@/components/ui/flash";
 import { Metric, PageHeader, Panel, Status, type Tone } from "@/components/ui";
 import { formatMinor } from "@/lib/rules/money";
 
-export const metadata = { title: "Command centre" };
+export const generateMetadata = pageTitle("Command centre");
 
 interface Item { tone: Tone; label: string; text: string; href: string }
 
 export default async function CommandCentre({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
-  const ctx = await requireCtx(); const { t } = await getT(); if (ctx.externalKind) redirect("/portal"); const { ok, err } = await searchParams;
+  await loadLocale();
+  const ctx = await requireCtx(); if (ctx.externalKind) redirect("/portal"); const { ok, err } = await searchParams;
   const uid = ctx.user.id;
   const d = await asUser(uid, async (db) => {
     const n = async (sql: string, p: unknown[] = []) => Number((await db.one<{ n: string }>(sql, p))!.n);
@@ -39,44 +41,44 @@ export default async function CommandCentre({ searchParams }: { searchParams: Pr
   });
 
   const items: Item[] = [];
-  if (d.overdueTasks) items.push({ tone: "danger", label: "Overdue", text: `${d.overdueTasks} task${d.overdueTasks > 1 ? "s are" : " is"} past due`, href: "/tasks?filter=overdue" });
-  if (d.overdueActions) items.push({ tone: "danger", label: "Overdue", text: `${d.overdueActions} corrective action${d.overdueActions > 1 ? "s are" : " is"} past due`, href: "/inspections?tab=actions" });
-  if (d.toVerify) items.push({ tone: "warn", label: "To verify", text: `${d.toVerify} fix${d.toVerify > 1 ? "es" : ""} waiting for independent verification`, href: "/inspections?tab=actions" });
-  for (const x of d.dues) items.push({ tone: "danger", label: "Unpaid", text: `Royalty statement ${x.number} is past its due date`, href: "/royalties?tab=statements" });
-  for (const l of d.licences) items.push({ tone: new Date(l.expires_on) < new Date() ? "danger" : "warn", label: new Date(l.expires_on) < new Date() ? "Expired" : "Due soon", text: `${l.name} ${new Date(l.expires_on) < new Date() ? "expired" : "expires"} ${new Date(l.expires_on).toLocaleDateString("en-GB")}`, href: "/assets?tab=licences" });
-  if (d.unacked) items.push({ tone: "warn", label: "Read & confirm", text: `${d.unacked} document${d.unacked > 1 ? "s need" : " needs"} your acknowledgement`, href: "/knowledge" });
-  if (d.training) items.push({ tone: "info", label: "Training", text: `${d.training} course${d.training > 1 ? "s" : ""} assigned to you`, href: "/training" });
-  if (d.urgentTickets) items.push({ tone: "warn", label: "Urgent", text: `${d.urgentTickets} high-priority ticket${d.urgentTickets > 1 ? "s" : ""} open`, href: "/tickets" });
-  if (d.lowStock) items.push({ tone: "warn", label: "Reorder", text: `${d.lowStock} stock item${d.lowStock > 1 ? "s are" : " is"} at or below its reorder point`, href: "/stock" });
-  if (d.pending.length) items.push({ tone: "info", label: "Needs you", text: `${d.pending.length} request${d.pending.length > 1 ? "s" : ""} waiting for a decision`, href: "/approvals" });
+  if (d.overdueTasks) items.push({ tone: "danger", label: tr("Overdue"), text: tr("{0} task{1} past due", d.overdueTasks, d.overdueTasks > 1 ? tr("s are") : tr(" is")), href: "/tasks?filter=overdue" });
+  if (d.overdueActions) items.push({ tone: "danger", label: tr("Overdue"), text: tr("{0} corrective action{1} past due", d.overdueActions, d.overdueActions > 1 ? tr("s are") : tr(" is")), href: "/inspections?tab=actions" });
+  if (d.toVerify) items.push({ tone: "warn", label: tr("To verify"), text: tr("{0} fix{1} waiting for independent verification", d.toVerify, d.toVerify > 1 ? "es" : ""), href: "/inspections?tab=actions" });
+  for (const x of d.dues) items.push({ tone: "danger", label: tr("Unpaid"), text: tr("Royalty statement {0} is past its due date", x.number), href: "/royalties?tab=statements" });
+  for (const l of d.licences) items.push({ tone: new Date(l.expires_on) < new Date() ? "danger" : "warn", label: new Date(l.expires_on) < new Date() ? tr("Expired") : tr("Due soon"), text: `${l.name} ${new Date(l.expires_on) < new Date() ? tr("expired") : tr("expires")} ${new Date(l.expires_on).toLocaleDateString(dateLocale())}`, href: "/assets?tab=licences" });
+  if (d.unacked) items.push({ tone: "warn", label: tr("Read & confirm"), text: tr("{0} document{1} your acknowledgement", d.unacked, d.unacked > 1 ? tr("s need") : tr(" needs")), href: "/knowledge" });
+  if (d.training) items.push({ tone: "info", label: tr("Training"), text: tr("{0} course{1} assigned to you", d.training, d.training > 1 ? "s" : ""), href: "/training" });
+  if (d.urgentTickets) items.push({ tone: "warn", label: tr("Urgent"), text: tr("{0} high-priority ticket{1} open", d.urgentTickets, d.urgentTickets > 1 ? "s" : ""), href: "/tickets" });
+  if (d.lowStock) items.push({ tone: "warn", label: tr("Reorder"), text: tr("{0} stock item{1} at or below its reorder point", d.lowStock, d.lowStock > 1 ? tr("s are") : tr(" is")), href: "/stock" });
+  if (d.pending.length) items.push({ tone: "info", label: tr("Needs you"), text: tr("{0} request{1} waiting for a decision", d.pending.length, d.pending.length > 1 ? "s" : ""), href: "/approvals" });
 
   const active = d.branches.filter((b) => b.status === "active").length;
   const steps = [
-    { done: d.branches.length > 0, text: "Add your first branch", href: "/branches/new" },
-    { done: d.people > 1, text: "Invite your team", href: "/people" },
-    { done: d.openTasks > 0, text: "Create a task or run a checklist", href: "/tasks/new" },
-    { done: false, text: "Review your approval rules and roles", href: "/approvals?tab=rules" },
+    { done: d.branches.length > 0, text: tr("Add your first branch"), href: "/branches/new" },
+    { done: d.people > 1, text: tr("Invite your team"), href: "/people" },
+    { done: d.openTasks > 0, text: tr("Create a task or run a checklist"), href: "/tasks/new" },
+    { done: false, text: tr("Review your approval rules and roles"), href: "/approvals?tab=rules" },
   ];
   const firstUse = d.branches.length === 0;
 
   return (
     <>
-      <PageHeader title={t("Command centre")} description={t("What needs attention across your network, and what to do next.")} updated={new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} />
+      <PageHeader title={tr("Command centre")} description={tr("What needs attention across your network, and what to do next.")} updated={new Date().toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" })} />
       <Flash ok={ok} err={err} />
       {(firstUse || d.people <= 1) && (
-        <Panel title={t("Getting started")} className="mb-3 max-w-prose">
+        <Panel title={tr("Getting started")} className="mb-3 max-w-prose">
           <ol className="space-y-1">
             {steps.map((s, i) => (
               <li key={s.text}><Link href={s.href} className="flex min-h-touch items-center gap-1.5 rounded-md px-1 text-sm hover:bg-sunken">
                 <span aria-hidden className={`inline-flex h-3 w-3 items-center justify-center rounded-full text-xs ${s.done ? "bg-ok-bg text-ok" : "bg-sunken text-muted"}`}>{s.done ? "✓" : i + 1}</span>
-                <span className={s.done ? "text-muted line-through" : "font-medium"}>{s.text}</span>{s.done && <span className="sr-only">(done)</span>}</Link></li>
+                <span className={s.done ? "text-muted line-through" : "font-medium"}>{s.text}</span>{s.done && <span className="sr-only">{tr("(done)")}</span>}</Link></li>
             ))}
           </ol>
         </Panel>
       )}
       <div className="grid gap-3 xl:grid-cols-3">
-        <Panel title={t("Needs attention")} className="xl:col-span-2" action={<span className="text-xs text-muted">{items.length} item{items.length === 1 ? "" : "s"}</span>}>
-          {items.length === 0 ? <p className="py-1 text-sm text-muted">Nothing needs attention right now. Overdue work, approvals and expiries will appear here.</p> : (
+        <Panel title={tr("Needs attention")} className="xl:col-span-2" action={<span className="text-xs text-muted">{tr("{0} item{1}", items.length, items.length === 1 ? "" : "s")}</span>}>
+          {items.length === 0 ? <p className="py-1 text-sm text-muted">{tr("Nothing needs attention right now. Overdue work, approvals and expiries will appear here.")}</p> : (
             <ul className="divide-y divide-line">
               {items.map((a, i) => (
                 <li key={i}><Link href={a.href} className="flex min-h-touch flex-col items-start gap-0.5 py-1 hover:bg-sunken sm:flex-row sm:items-center sm:gap-2">
@@ -85,25 +87,25 @@ export default async function CommandCentre({ searchParams }: { searchParams: Pr
             </ul>
           )}
         </Panel>
-        <Panel title={t("Waiting for your decision")} action={<Link href="/approvals" className="text-sm font-medium text-brand">{t("Open inbox")}</Link>}>
-          {d.pending.length === 0 ? <p className="text-sm text-muted">No requests are waiting for you.</p> : (
+        <Panel title={tr("Waiting for your decision")} action={<Link href="/approvals" className="text-sm font-medium text-brand">{tr("Open inbox")}</Link>}>
+          {d.pending.length === 0 ? <p className="text-sm text-muted">{tr("No requests are waiting for you.")}</p> : (
             <ul className="space-y-1.5">
               {d.pending.map((a) => (
                 <li key={a.id}><Link href={`/approvals?open=${a.id}`} className="block rounded-md border border-line p-1.5 hover:bg-sunken">
                   <span className="flex items-baseline justify-between gap-1"><span className="text-sm font-medium">{a.title}</span><span className="num text-sm font-semibold">{formatMinor(Number(a.amount_minor), ctx.company.currency)}</span></span>
-                  <span className="text-xs text-muted">{a.branch ?? "Company"}</span></Link></li>
+                  <span className="text-xs text-muted">{a.branch ?? tr("Company")}</span></Link></li>
               ))}
             </ul>
           )}
         </Panel>
       </div>
-      <h2 className="mb-1 mt-4 text-sm font-semibold text-muted">{t("Network health")}</h2>
+      <h2 className="mb-1 mt-4 text-sm font-semibold text-muted">{tr("Network health")}</h2>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Active branches" value={`${active} of ${d.branches.length}`} href="/branches?status=active" note={d.branches.length ? "Open the branch list" : "Add your first branch"} />
-        <Metric label="Open tasks" value={String(d.openTasks)} href="/tasks" note={d.overdueTasks ? `${d.overdueTasks} overdue` : "None overdue"} tone={d.overdueTasks ? "danger" : "neutral"} />
-        {ctx.modules.includes("inspections") && <Metric label="Avg inspection score, 30 days" value={d.avgScore === null ? "No data" : `${d.avgScore}%`} href="/inspections" note="Weighted; a critical failure caps at 70%" tone={d.avgScore !== null && Number(d.avgScore) < 85 ? "warn" : "neutral"} />}
-        {ctx.modules.includes("inspections") && <Metric label="Open corrective actions" value={String(d.openActions)} href="/inspections?tab=actions" note={d.overdueActions ? `${d.overdueActions} overdue` : "None overdue"} tone={d.overdueActions ? "danger" : "neutral"} />}
-        <Metric label="Awaiting approval" value={formatMinor(d.pendingTotal, ctx.company.currency)} href="/approvals" note={`${d.pending.length} request${d.pending.length === 1 ? "" : "s"} for you`} />
+        <Metric label={tr("Active branches")} value={`${active} of ${d.branches.length}`} href="/branches?status=active" note={d.branches.length ? tr("Open the branch list") : tr("Add your first branch")} />
+        <Metric label={tr("Open tasks")} value={String(d.openTasks)} href="/tasks" note={d.overdueTasks ? tr("{0} overdue", d.overdueTasks) : tr("None overdue")} tone={d.overdueTasks ? "danger" : "neutral"} />
+        {ctx.modules.includes("inspections") && <Metric label={tr("Avg inspection score, 30 days")} value={d.avgScore === null ? "No data" : `${d.avgScore}%`} href="/inspections" note={tr("Weighted; a critical failure caps at 70%")} tone={d.avgScore !== null && Number(d.avgScore) < 85 ? "warn" : "neutral"} />}
+        {ctx.modules.includes("inspections") && <Metric label={tr("Open corrective actions")} value={String(d.openActions)} href="/inspections?tab=actions" note={d.overdueActions ? tr("{0} overdue", d.overdueActions) : tr("None overdue")} tone={d.overdueActions ? "danger" : "neutral"} />}
+        <Metric label={tr("Awaiting approval")} value={formatMinor(d.pendingTotal, ctx.company.currency)} href="/approvals" note={tr("{0} request{1} for you", d.pending.length, d.pending.length === 1 ? "" : "s")} />
       </div>
     </>
   );

@@ -1,3 +1,4 @@
+import { loadLocale, tr } from "@/lib/t";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asUser } from "@/lib/db";
@@ -14,7 +15,8 @@ import { fmtDate, fmtDateTime, titleCase } from "@/lib/format";
 const TONE: Record<string, Tone> = { sent: "info", partially_received: "warn", received: "ok", cancelled: "neutral" };
 
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
-  const ctx = await requireCtx(); const denied = guard(ctx, "purchasing", { module: "purchasing", what: "purchasing" }); if (denied) return denied;
+  await loadLocale();
+  const ctx = await requireCtx(); const denied = guard(ctx, "purchasing", { module: "purchasing", what: tr("purchasing") }); if (denied) return denied;
   const { id } = await params; const { ok, err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
@@ -30,31 +32,31 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const open = o.status === "sent" || o.status === "partially_received";
   return (
     <>
-      <nav aria-label="Breadcrumb" className="mb-1 text-sm text-muted"><Link href="/purchasing?tab=orders" className="text-brand">Orders</Link> / {o.number}</nav>
-      <PageHeader title={o.number} description={`${o.supplier} → ${o.branch} · ${money(o.total_minor)} · ordered ${fmtDateTime(o.created_at, ctx.company.timezone)}`} actions={<Status tone={TONE[o.status] ?? "neutral"}>{titleCase(o.status)}</Status>} />
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/purchasing?tab=orders" className="text-brand">{tr("Orders")}</Link> / {o.number}</nav>
+      <PageHeader title={o.number} description={tr("{0} → {1} · {2} · ordered {3}", o.supplier, o.branch, money(o.total_minor), fmtDateTime(o.created_at, ctx.company.timezone))} actions={<Status tone={TONE[o.status] ?? "neutral"}>{tr(titleCase(o.status))}</Status>} />
       <Flash ok={ok} err={err} />
-      {d.discrepancies.length > 0 && <div className="mb-2 max-w-prose"><Alert tone="warn" title="Discrepancies recorded"><ul className="list-disc pl-3">{d.discrepancies.map((x, i) => <li key={i}>{x.name}: {Number(x.qty_rejected)} rejected, {x.discrepancy_note}</li>)}</ul></Alert></div>}
-      {(o.acknowledged_at || o.expected_on) && <p className="mb-2 text-sm">{o.acknowledged_at && <>Supplier acknowledged {fmtDateTime(o.acknowledged_at, ctx.company.timezone)}{o.supplier_note ? `: “${o.supplier_note}”` : ""}. </>}{o.expected_on && <>Delivery expected <span className="font-medium">{fmtDate(o.expected_on)}</span>.</>}</p>}
+      {d.discrepancies.length > 0 && <div className="mb-2 max-w-prose"><Alert tone="warn" title={tr("Discrepancies recorded")}><ul className="list-disc pl-3">{d.discrepancies.map((x, i) => <li key={i}>{tr("{0}: {1} rejected, {2}", x.name, Number(x.qty_rejected), x.discrepancy_note)}</li>)}</ul></Alert></div>}
+      {(o.acknowledged_at || o.expected_on) && <p className="mb-2 text-sm">{o.acknowledged_at && <>{tr("Supplier acknowledged {0}{1}.", fmtDateTime(o.acknowledged_at, ctx.company.timezone), o.supplier_note ? `: “${o.supplier_note}”` : "")} </>}{o.expected_on && <>{tr("Delivery expected")} <span className="font-medium">{fmtDate(o.expected_on)}</span>.</>}</p>}
       {open && ctx.has("create", "purchasing") ? (
         <form action={receiveGoods} className="space-y-2"><input type="hidden" name="po_id" value={id} />
-          <TableWrap label="Goods receipt"><caption className="sr-only">Enter what arrived. Leave a line blank if nothing arrived for it.</caption>
-            <thead><tr><Th>Item</Th><Th num>Ordered</Th><Th num>Already received</Th><Th num>Arrived now</Th><Th num>Rejected</Th><Th>Reason if rejected</Th></tr></thead>
+          <TableWrap label={tr("Goods receipt")}><caption className="sr-only">{tr("Enter what arrived. Leave a line blank if nothing arrived for it.")}</caption>
+            <thead><tr><Th>{tr("Item")}</Th><Th num>{tr("Ordered")}</Th><Th num>{tr("Already received")}</Th><Th num>{tr("Arrived now")}</Th><Th num>{tr("Rejected")}</Th><Th>{tr("Reason if rejected")}</Th></tr></thead>
             <tbody>{d.lines.map((l) => { const left = Number(l.qty_ordered) - Number(l.qty_received); return (
               <tr key={l.id}><Td>{l.name}</Td><Td num>{Number(l.qty_ordered)}</Td><Td num>{Number(l.qty_received)}</Td>
-                <Td num>{left > 0 ? <input aria-label={`Arrived now: ${l.name}`} name={`recv:${l.id}`} type="number" min="0" max={left} step="0.001" className="num min-h-touch w-[6rem] rounded-md border border-line-strong bg-surface px-1.5 text-sm" /> : <Status tone="ok">Complete</Status>}</Td>
-                <Td num>{left > 0 && <input aria-label={`Rejected: ${l.name}`} name={`rej:${l.id}`} type="number" min="0" step="0.001" className="num min-h-touch w-[6rem] rounded-md border border-line-strong bg-surface px-1.5 text-sm" />}</Td>
-                <Td>{left > 0 && <input aria-label={`Reason: ${l.name}`} name={`note:${l.id}`} placeholder="Damaged, wrong item…" className="min-h-touch w-full rounded-md border border-line-strong bg-surface px-1.5 text-sm" />}</Td></tr>); })}</tbody></TableWrap>
-          <div className="max-w-form"><Field label="Delivery note" name="note" /></div>
-          <SubmitButton pending="Recording…">Record receipt</SubmitButton></form>
+                <Td num>{left > 0 ? <input aria-label={tr("Arrived now: {0}", l.name)} name={`recv:${l.id}`} type="number" min="0" max={left} step="0.001" className="num min-h-touch w-[6rem] rounded-md border border-line-strong bg-surface px-1.5 text-sm" /> : <Status tone="ok">{tr("Complete")}</Status>}</Td>
+                <Td num>{left > 0 && <input aria-label={tr("Rejected: {0}", l.name)} name={`rej:${l.id}`} type="number" min="0" step="0.001" className="num min-h-touch w-[6rem] rounded-md border border-line-strong bg-surface px-1.5 text-sm" />}</Td>
+                <Td>{left > 0 && <input aria-label={tr("Reason: {0}", l.name)} name={`note:${l.id}`} placeholder={tr("Damaged, wrong item…")} className="min-h-touch w-full rounded-md border border-line-strong bg-surface px-1.5 text-sm" />}</Td></tr>); })}</tbody></TableWrap>
+          <div className="max-w-form"><Field label={tr("Delivery note")} name="note" /></div>
+          <SubmitButton pending={tr("Recording…")}>{tr("Record receipt")}</SubmitButton></form>
       ) : (
-        <TableWrap label="Order lines"><thead><tr><Th>Item</Th><Th num>Ordered</Th><Th num>Received</Th><Th num>Unit price</Th></tr></thead><tbody>{d.lines.map((l) => <tr key={l.id}><Td>{l.name}</Td><Td num>{Number(l.qty_ordered)}</Td><Td num>{Number(l.qty_received)}</Td><Td num>{money(l.unit_price_minor)}</Td></tr>)}</tbody></TableWrap>)}
-      {d.bills.length > 0 && <div className="mt-3 max-w-prose"><Panel title="Supplier invoices"><p className="mb-1 text-sm text-muted">Goods accepted so far: {money(d.match.received_minor)}. Already approved: {money(d.match.approved_minor)}.</p>
-        <ul className="divide-y divide-line">{d.bills.map((i) => { const over = i.status === "submitted" && Number(d.match.approved_minor) + Number(i.amount_minor) > Number(d.match.received_minor); return <li key={i.id} className="space-y-1 py-2 text-sm"><div className="flex items-center justify-between gap-2"><span><span className="font-medium">{i.number}</span> · {money(i.amount_minor)} · {fmtDate(i.invoice_date)}{i.note && <span className="block text-muted">{i.note}</span>}</span><Status tone={i.status === "submitted" ? "warn" : i.status === "rejected" ? "danger" : "ok"}>{i.status === "submitted" ? "To decide" : titleCase(i.status)}</Status></div>
+        <TableWrap label={tr("Order lines")}><thead><tr><Th>{tr("Item")}</Th><Th num>{tr("Ordered")}</Th><Th num>{tr("Received")}</Th><Th num>{tr("Unit price")}</Th></tr></thead><tbody>{d.lines.map((l) => <tr key={l.id}><Td>{l.name}</Td><Td num>{Number(l.qty_ordered)}</Td><Td num>{Number(l.qty_received)}</Td><Td num>{money(l.unit_price_minor)}</Td></tr>)}</tbody></TableWrap>)}
+      {d.bills.length > 0 && <div className="mt-3 max-w-prose"><Panel title={tr("Supplier invoices")}><p className="mb-1 text-sm text-muted">{tr("Goods accepted so far: {0}. Already approved: {1}.", money(d.match.received_minor), money(d.match.approved_minor))}</p>
+        <ul className="divide-y divide-line">{d.bills.map((i) => { const over = i.status === "submitted" && Number(d.match.approved_minor) + Number(i.amount_minor) > Number(d.match.received_minor); return <li key={i.id} className="space-y-1 py-2 text-sm"><div className="flex items-center justify-between gap-2"><span><span className="font-medium">{i.number}</span> · {money(i.amount_minor)} · {fmtDate(i.invoice_date)}{i.note && <span className="block text-muted">{i.note}</span>}</span><Status tone={i.status === "submitted" ? "warn" : i.status === "rejected" ? "danger" : "ok"}>{i.status === "submitted" ? tr("To decide") : tr(titleCase(i.status))}</Status></div>
           {i.files?.map((x) => <a key={x.id} className="block text-brand underline" href={`/api/files/${x.id}`}>{x.filename}</a>)}{i.decision_note && <p className="text-muted">{i.decision_note}</p>}
-          {over && <p className="text-warn">This is more than the goods received so far, so it can&apos;t be approved yet.</p>}
-          {ctx.has("approve", "purchasing") && i.status === "submitted" && <form className="flex flex-wrap items-end gap-1"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="po_id" value={id} /><input name="note" aria-label={`Note about invoice ${i.number}`} placeholder="Note (needed to send back)" className="min-h-touch rounded-md border border-line-strong bg-surface px-1.5 text-sm" />{!over && <button formAction={approveInvoice} className="min-h-touch rounded-md bg-brand px-3 text-sm font-medium text-white">Approve</button>}<button formAction={rejectInvoice} className="min-h-touch rounded-md border border-danger px-3 text-sm font-medium text-danger">Send back</button></form>}
-          {ctx.has("approve", "purchasing") && i.status === "approved" && <form action={payInvoice}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="po_id" value={id} /><SubmitButton variant="secondary" pending="…">Mark paid</SubmitButton></form>}</li>; })}</ul></Panel></div>}
-      <div className="mt-3 max-w-prose"><Panel title="Receipts">{d.receipts.length === 0 ? <p className="text-sm text-muted">Nothing received yet.</p> : <ul className="space-y-0.5 text-sm">{d.receipts.map((g) => <li key={g.id}>{fmtDateTime(g.created_at, ctx.company.timezone)} · {g.who ?? "—"}{g.note ? ` — ${g.note}` : ""}</li>)}</ul>}</Panel></div>
+          {over && <p className="text-warn">{tr("This is more than the goods received so far, so it can't be approved yet.")}</p>}
+          {ctx.has("approve", "purchasing") && i.status === "submitted" && <form className="flex flex-wrap items-end gap-1"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="po_id" value={id} /><input name="note" aria-label={tr("Note about invoice {0}", i.number)} placeholder={tr("Note (needed to send back)")} className="min-h-touch rounded-md border border-line-strong bg-surface px-1.5 text-sm" />{!over && <button formAction={approveInvoice} className="min-h-touch rounded-md bg-brand px-3 text-sm font-medium text-white">{tr("Approve")}</button>}<button formAction={rejectInvoice} className="min-h-touch rounded-md border border-danger px-3 text-sm font-medium text-danger">{tr("Send back")}</button></form>}
+          {ctx.has("approve", "purchasing") && i.status === "approved" && <form action={payInvoice}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="po_id" value={id} /><SubmitButton variant="secondary" pending="…">{tr("Mark paid")}</SubmitButton></form>}</li>; })}</ul></Panel></div>}
+      <div className="mt-3 max-w-prose"><Panel title={tr("Receipts")}>{d.receipts.length === 0 ? <p className="text-sm text-muted">{tr("Nothing received yet.")}</p> : <ul className="space-y-0.5 text-sm">{d.receipts.map((g) => <li key={g.id}>{fmtDateTime(g.created_at, ctx.company.timezone)} · {g.who ?? "—"}{g.note ? ` — ${g.note}` : ""}</li>)}</ul>}</Panel></div>
     </>
   );
 }

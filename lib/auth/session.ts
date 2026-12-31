@@ -2,6 +2,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { asService } from "@/lib/db";
 import { env } from "@/lib/env";
+import { isLocale } from "@/lib/locale";
 import { randomToken, sha256 } from "./password";
 
 export const SESSION_COOKIE = "nm_sid";
@@ -18,7 +19,11 @@ export async function createSession(userId: string, pending2fa: boolean): Promis
   await asService((db) => db.q(
     `insert into identity.sessions(user_id, token_hash, pending_2fa, user_agent, ip, expires_at) values ($1,$2,$3,$4,$5, now() + $6::interval)`,
     [userId, sha256(token), pending2fa, (h.get("user-agent") ?? "").slice(0, 300), (h.get("x-forwarded-for") ?? "").split(",")[0]?.trim() ?? null, pending2fa ? "10 minutes" : `${DAYS} days`]));
-  (await cookies()).set(SESSION_COOKIE, token, cookieOpts(DAYS * 86400));
+  const c = await cookies(); c.set(SESSION_COOKIE, token, cookieOpts(DAYS * 86400));
+  // A device that has no language yet starts in the person's own; a first-time choice made before signing in is kept for them.
+  const here = c.get("nm_lang")?.value, theirs = await asService((db) => db.one<{ locale: string | null }>("select locale from public.profiles where id = $1", [userId]));
+  if (!here && theirs?.locale) c.set("nm_lang", theirs.locale, cookieOpts(365 * 86400));
+  else if (isLocale(here) && !theirs?.locale) await asService((db) => db.q("update public.profiles set locale = $2 where id = $1", [userId, here]));
 }
 
 export async function currentSession(): Promise<SessionUser | null> {

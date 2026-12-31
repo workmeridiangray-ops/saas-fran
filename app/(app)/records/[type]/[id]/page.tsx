@@ -1,3 +1,4 @@
+import { loadLocale, tr } from "@/lib/t";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asUser } from "@/lib/db";
@@ -16,7 +17,8 @@ import { PageHeader, Panel, Status } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
 
 export default async function RecordPage({ params, searchParams }: { params: Promise<{ type: string; id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
-  const ctx = await requireCtx(); const denied = guard(ctx, "records", { what: "records" }); if (denied) return denied;
+  await loadLocale();
+  const ctx = await requireCtx(); const denied = guard(ctx, "records", { what: tr("records") }); if (denied) return denied;
   const { type, id } = await params; const { ok, err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
@@ -32,23 +34,23 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   const { t, r } = d; const canEdit = ctx.has("edit", "records"); const moves = canEdit ? nextStatuses(t.flow, t.statuses, r.status) : []; const gated = (x: string) => !!t.approve_statuses?.includes(x) && !ctx.has("approve", "records");
   return (
     <>
-      <nav aria-label="Breadcrumb" className="mb-1 text-sm text-muted"><Link href={`/records/${t.slug}`} className="text-brand underline">{t.plural}</Link> / {r.number}</nav>
-      <PageHeader title={r.title} description={`${r.number} · ${r.branch ?? "No branch"} · added ${fmtDateTime(r.created_at, ctx.company.timezone)}${r.who ? ` by ${r.who}` : ""}`} actions={<Status tone="info">{r.status}</Status>} />
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href={`/records/${t.slug}`} className="text-brand underline">{t.plural}</Link> / {r.number}</nav>
+      <PageHeader title={r.title} description={tr("{0} · {1} · added {2}{3}", r.number, r.branch ?? tr("No branch"), fmtDateTime(r.created_at, ctx.company.timezone), r.who ? tr(" by {0}", r.who) : "")} actions={<Status tone="info">{r.status}</Status>} />
       <Flash ok={ok} err={err} />
       {moves.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-1"><span className="text-sm text-muted">Move to:</span>
-          {moves.filter((s) => !gated(s)).map((s) => <form key={s} action={moveRecord}><input type="hidden" name="type" value={t.slug} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="to" value={s} /><button className="min-h-touch rounded-md border border-line-strong bg-surface px-2 text-sm font-medium hover:bg-sunken">{s}</button></form>)}{moves.some(gated) && <span className="text-sm text-muted">{moves.filter(gated).join(", ")} needs someone who can approve records.</span>}</div>)}
+        <div className="mb-3 flex flex-wrap items-center gap-1"><span className="text-sm text-muted">{tr("Move to:")}</span>
+          {moves.filter((s) => !gated(s)).map((s) => <form key={s} action={moveRecord}><input type="hidden" name="type" value={t.slug} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="to" value={s} /><button className="min-h-touch rounded-md border border-line-strong bg-surface px-2 text-sm font-medium hover:bg-sunken">{s}</button></form>)}{moves.some(gated) && <span className="text-sm text-muted">{tr("{0} needs someone who can approve records.", moves.filter(gated).join(", "))}</span>}</div>)}
       {canEdit ? (
-        <FormCard title="Details">
+        <FormCard title={tr("Details")}>
           {/* keyed by the last change, so an automatic action never leaves an old value in the form to be saved back */}
           <form key={new Date(r.updated_at).getTime()} action={updateRecord} className="space-y-2"><input type="hidden" name="type" value={t.slug} /><input type="hidden" name="id" value={r.id} />
-            <Field label="Title" name="title" defaultValue={r.title} required maxLength={200} /><CustomFields defs={d.defs} values={r.custom} /><SubmitButton>Save changes</SubmitButton></form>
+            <Field label={tr("Title")} name="title" defaultValue={r.title} required maxLength={200} /><CustomFields defs={d.defs} values={r.custom} /><SubmitButton>{tr("Save changes")}</SubmitButton></form>
         </FormCard>
-      ) : <FormCard title="Details"><dl className="grid gap-x-3 gap-y-1 sm:grid-cols-2">{d.defs.filter((f) => isVisible(f, (k) => String(r.custom[k] ?? ""))).map((f) => <div key={f.key}><dt className="text-xs text-muted">{f.label}</dt><dd className="text-sm">{showValue(f, r.custom[f.key])}</dd></div>)}</dl></FormCard>}
+      ) : <FormCard title={tr("Details")}><dl className="grid gap-x-3 gap-y-1 sm:grid-cols-2">{d.defs.filter((f) => isVisible(f, (k) => String(r.custom[k] ?? ""))).map((f) => <div key={f.key}><dt className="text-xs text-muted">{f.label}</dt><dd className="text-sm">{showValue(f, r.custom[f.key])}</dd></div>)}</dl></FormCard>}
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
-        {d.defs.some((f) => f.kind === "link" && r.custom[f.key]) && <Panel title="Linked to"><ul className="space-y-0.5 text-sm">{d.defs.filter((f) => f.kind === "link" && r.custom[f.key]).map((f) => <li key={f.key}><span className="text-muted">{f.label}: </span><Link className="text-brand underline" href={`/records/${f.link_slug}/${r.custom[f.key]}`}>{showValue(f, r.custom[f.key])}</Link></li>)}</ul></Panel>}
-        {d.linked.length > 0 && <Panel title="Linked from"><ul className="space-y-0.5 text-sm">{d.linked.map((x) => <li key={x.id}><Link className="text-brand underline" href={`/records/${x.slug}/${x.id}`}>{x.number} · {x.title}</Link> <span className="text-muted">{x.plural} · {x.status}</span></li>)}</ul></Panel>}
-        {d.runs.length > 0 && <Panel title="Automatic actions"><ul className="space-y-0.5 text-sm">{d.runs.map((x) => <li key={x.id}>{ACTION_LABEL[x.action] ?? x.action} <span className="text-muted">{fmtDateTime(x.at, ctx.company.timezone)}</span>{x.task_id && <> · <Link className="text-brand underline" href={`/tasks/${x.task_id}`}>Open task</Link></>}{!x.ok && <span className="block text-danger">Didn&apos;t work: {x.detail}</span>}</li>)}</ul></Panel>}
+        {d.defs.some((f) => f.kind === "link" && r.custom[f.key]) && <Panel title={tr("Linked to")}><ul className="space-y-0.5 text-sm">{d.defs.filter((f) => f.kind === "link" && r.custom[f.key]).map((f) => <li key={f.key}><span className="text-muted">{f.label}: </span><Link className="text-brand underline" href={`/records/${f.link_slug}/${r.custom[f.key]}`}>{showValue(f, r.custom[f.key])}</Link></li>)}</ul></Panel>}
+        {d.linked.length > 0 && <Panel title={tr("Linked from")}><ul className="space-y-0.5 text-sm">{d.linked.map((x) => <li key={x.id}><Link className="text-brand underline" href={`/records/${x.slug}/${x.id}`}>{x.number} · {x.title}</Link> <span className="text-muted">{x.plural} · {x.status}</span></li>)}</ul></Panel>}
+        {d.runs.length > 0 && <Panel title={tr("Automatic actions")}><ul className="space-y-0.5 text-sm">{d.runs.map((x) => <li key={x.id}>{tr(ACTION_LABEL[x.action]) ?? x.action} <span className="text-muted">{fmtDateTime(x.at, ctx.company.timezone)}</span>{x.task_id && <> · <Link className="text-brand underline" href={`/tasks/${x.task_id}`}>{tr("Open task")}</Link></>}{!x.ok && <span className="block text-danger">{tr("Didn't work: {0}", x.detail)}</span>}</li>)}</ul></Panel>}
       </div>
     </>
   );

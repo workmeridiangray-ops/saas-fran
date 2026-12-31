@@ -1,3 +1,4 @@
+import { loadLocale, tr } from "@/lib/t";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asUser } from "@/lib/db";
@@ -11,7 +12,8 @@ import { PageHeader, Panel, Status } from "@/components/ui";
 import { fmtDateTime, titleCase } from "@/lib/format";
 
 export default async function DocPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ v?: string; ok?: string; err?: string }> }) {
-  const ctx = await requireCtx(); const denied = guard(ctx, "documents", { module: "documents", what: "knowledge" }); if (denied) return denied;
+  await loadLocale();
+  const ctx = await requireCtx(); const denied = guard(ctx, "documents", { module: "documents", what: tr("knowledge") }); if (denied) return denied;
   const { id } = await params; const { v, ok, err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const canTrack = ctx.has("edit", "documents");
@@ -30,22 +32,22 @@ export default async function DocPage({ params, searchParams }: { params: Promis
   const canAck = doc.status === "published" && shown.version === doc.current_version;
   return (
     <>
-      <nav aria-label="Breadcrumb" className="mb-1 text-sm text-muted"><Link href="/knowledge" className="text-brand">Knowledge</Link> / {doc.title}</nav>
-      <PageHeader title={doc.title} description={`${titleCase(doc.kind)} · showing v${shown.version}${shown.published ? " (published)" : " (draft)"} · live version v${doc.current_version}`} actions={<Status tone={doc.status === "published" ? "ok" : "neutral"}>{titleCase(doc.status)}</Status>} />
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/knowledge" className="text-brand">{tr("Knowledge")}</Link> / {doc.title}</nav>
+      <PageHeader title={doc.title} description={tr("{0} · showing v{1}{2} · live version v{3}", tr(titleCase(doc.kind)), shown.version, shown.published ? tr(" (published)") : tr(" (draft)"), doc.current_version)} actions={<Status tone={doc.status === "published" ? "ok" : "neutral"}>{tr(titleCase(doc.status))}</Status>} />
       <Flash ok={ok} err={err} />
       <div className="grid gap-3 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-2">
           <Panel><article className="max-w-prose whitespace-pre-wrap text-base leading-relaxed">{shown.body}</article>
-            <p className="mt-2 text-xs text-muted">v{shown.version} by {shown.who ?? "—"}, {fmtDateTime(shown.created_at, ctx.company.timezone)}</p></Panel>
-          {canAck && <Panel title="Read and acknowledge">{iAcked ? <p className="text-sm text-ok">You've acknowledged this version.</p> : <form action={acknowledge}><input type="hidden" name="id" value={id} /><input type="hidden" name="version" value={shown.version} /><p className="mb-1 text-sm">I have read and understood this document.</p><SubmitButton pending="Recording…">Acknowledge</SubmitButton></form>}</Panel>}
-          {canEdit && doc.status !== "archived" && <Panel title="Edit (creates a new draft version)"><form action={saveVersion} className="space-y-1.5"><input type="hidden" name="id" value={id} /><TextArea label="Content" name="body" rows={10} defaultValue={latest.body} /><SubmitButton variant="secondary" pending="Saving…">Save as new version</SubmitButton></form></Panel>}
+            <p className="mt-2 text-xs text-muted">{tr("v{0} by {1}, {2}", shown.version, shown.who ?? "—", fmtDateTime(shown.created_at, ctx.company.timezone))}</p></Panel>
+          {canAck && <Panel title={tr("Read and acknowledge")}>{iAcked ? <p className="text-sm text-ok">{tr("You've acknowledged this version.")}</p> : <form action={acknowledge}><input type="hidden" name="id" value={id} /><input type="hidden" name="version" value={shown.version} /><p className="mb-1 text-sm">{tr("I have read and understood this document.")}</p><SubmitButton pending={tr("Recording…")}>{tr("Acknowledge")}</SubmitButton></form>}</Panel>}
+          {canEdit && doc.status !== "archived" && <Panel title={tr("Edit (creates a new draft version)")}><form action={saveVersion} className="space-y-1.5"><input type="hidden" name="id" value={id} /><TextArea label={tr("Content")} name="body" rows={10} defaultValue={latest.body} /><SubmitButton variant="secondary" pending={tr("Saving…")}>{tr("Save as new version")}</SubmitButton></form></Panel>}
         </div>
         <div className="space-y-2">
-          <Panel title="Versions"><ul className="space-y-0.5">{d.versions.map((x) => <li key={x.version} className="text-sm"><Link className={`font-medium ${x.version === shown.version ? "" : "text-brand"}`} href={`/knowledge/${id}?v=${x.version}`}>v{x.version}</Link> <span className="text-xs text-muted">{x.published ? (x.version === doc.current_version ? "live" : "published earlier") : "draft"}</span></li>)}</ul>
-            {canEdit && !shown.published && doc.status !== "archived" && <form action={publishVersion} className="mt-2"><input type="hidden" name="id" value={id} /><input type="hidden" name="version" value={shown.version} /><SubmitButton pending="Publishing…">Publish v{shown.version}</SubmitButton><p className="mt-1 text-xs text-muted">Everyone is notified and asked to acknowledge. The previous version is replaced.</p></form>}</Panel>
-          {doc.status === "published" && canTrack && <Panel title={`Acknowledgements (v${doc.current_version})`}><p className="text-sm"><strong>{d.acks.length}</strong> of {d.acks.length + d.pending.length}</p>
-            {d.pending.length > 0 && <details className="mt-1 text-sm"><summary className="cursor-pointer font-medium text-brand">Not yet acknowledged ({d.pending.length})</summary><ul className="mt-0.5 list-disc pl-3">{d.pending.map((p, i) => <li key={i}>{p.name}</li>)}</ul></details>}</Panel>}
-          {canEdit && doc.status !== "archived" && <form action={archiveDocument}><input type="hidden" name="id" value={id} /><SubmitButton variant="danger" pending="Archiving…">Archive document</SubmitButton></form>}
+          <Panel title={tr("Versions")}><ul className="space-y-0.5">{d.versions.map((x) => <li key={x.version} className="text-sm"><Link className={`font-medium ${x.version === shown.version ? "" : "text-brand"}`} href={`/knowledge/${id}?v=${x.version}`}>v{x.version}</Link> <span className="text-xs text-muted">{x.published ? (x.version === doc.current_version ? tr("live") : tr("published earlier")) : tr("draft")}</span></li>)}</ul>
+            {canEdit && !shown.published && doc.status !== "archived" && <form action={publishVersion} className="mt-2"><input type="hidden" name="id" value={id} /><input type="hidden" name="version" value={shown.version} /><SubmitButton pending={tr("Publishing…")}>{tr("Publish v{0}", shown.version)}</SubmitButton><p className="mt-1 text-xs text-muted">{tr("Everyone is notified and asked to acknowledge. The previous version is replaced.")}</p></form>}</Panel>
+          {doc.status === "published" && canTrack && <Panel title={tr("Acknowledgements (v{0})", doc.current_version)}><p className="text-sm"><strong>{d.acks.length}</strong> {tr("of {0}", d.acks.length + d.pending.length)}</p>
+            {d.pending.length > 0 && <details className="mt-1 text-sm"><summary className="cursor-pointer font-medium text-brand">{tr("Not yet acknowledged ({0})", d.pending.length)}</summary><ul className="mt-0.5 list-disc pl-3">{d.pending.map((p, i) => <li key={i}>{p.name}</li>)}</ul></details>}</Panel>}
+          {canEdit && doc.status !== "archived" && <form action={archiveDocument}><input type="hidden" name="id" value={id} /><SubmitButton variant="danger" pending={tr("Archiving…")}>{tr("Archive document")}</SubmitButton></form>}
         </div>
       </div>
     </>

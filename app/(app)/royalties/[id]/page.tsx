@@ -1,3 +1,4 @@
+import { loadLocale, tr } from "@/lib/t";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asUser } from "@/lib/db";
@@ -14,7 +15,8 @@ import { fmtDate, fmtDateTime, titleCase } from "@/lib/format";
 const TONE: Record<string, Tone> = { draft: "neutral", in_review: "info", approved: "ok", issued: "warn", void: "neutral" };
 
 export default async function StatementPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
-  const ctx = await requireCtx(); const denied = guard(ctx, "royalties", { module: "royalties", what: "royalty statements" }); if (denied) return denied;
+  await loadLocale();
+  const ctx = await requireCtx(); const denied = guard(ctx, "royalties", { module: "royalties", what: tr("royalty statements") }); if (denied) return denied;
   const { id } = await params; const { ok, err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
@@ -30,26 +32,26 @@ export default async function StatementPage({ params, searchParams }: { params: 
   const act = (to: string, label: string, variant: "primary" | "secondary" | "danger" = "primary", extra?: React.ReactNode) => <form key={to} action={moveStatement} className="flex flex-wrap items-end gap-1"><input type="hidden" name="id" value={id} /><input type="hidden" name="to" value={to} />{extra}<SubmitButton variant={variant} pending="…">{label}</SubmitButton></form>;
   return (
     <>
-      <nav aria-label="Breadcrumb" className="mb-1 text-sm text-muted"><Link href="/royalties" className="text-brand">Sales & royalties</Link> / {s.number ?? "Draft statement"}</nav>
-      <PageHeader title={`${s.partner} · ${s.period.slice(0, 7)}`} description={`${s.branch}${s.number ? ` · ${s.number}` : ""}`} actions={<Status tone={TONE[s.status] ?? "neutral"}>{titleCase(s.status)}</Status>} />
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/royalties" className="text-brand">{tr("Sales & royalties")}</Link> / {s.number ?? tr("Draft statement")}</nav>
+      <PageHeader title={`${s.partner} · ${s.period.slice(0, 7)}`} description={`${s.branch}${s.number ? ` · ${s.number}` : ""}`} actions={<Status tone={TONE[s.status] ?? "neutral"}>{tr(titleCase(s.status))}</Status>} />
       <Flash ok={ok} err={err} />
-      {s.review_reason && s.status === "draft" && <div className="mb-2 max-w-prose"><Alert tone="warn" title="Sent back for correction">{s.review_reason}</Alert></div>}
+      {s.review_reason && s.status === "draft" && <div className="mb-2 max-w-prose"><Alert tone="warn" title={tr("Sent back for correction")}>{s.review_reason}</Alert></div>}
       <div className="grid gap-3 lg:grid-cols-2">
-        <Panel title="Calculation"><dl className="space-y-1 text-sm"><div className="flex justify-between"><dt className="text-muted">Net sales (after exclusions and adjustments)</dt><dd className="num">{m(s.base_minor)}</dd></div>
-          <div className="flex justify-between"><dt className="text-muted">Rule v{s.rule_version}</dt><dd>{s.rule_type === "fixed" ? `Fixed ${m(s.fixed_minor!)}` : `${(s.rate_bp! / 100).toFixed(2)}%${s.rule_type === "percent_with_minimum" ? `, minimum ${m(s.minimum_minor!)}` : ""}`}</dd></div>
-          {s.minimum_applied && <p className="text-xs text-warn">The minimum guarantee applied.</p>}
-          <div className="flex justify-between border-t border-line pt-1 text-base font-semibold"><dt>Royalty due</dt><dd className="num">{m(s.royalty_minor)}</dd></div></dl>
-          <p className="mt-2 text-xs text-muted">Prepared by {s.preparer ?? "—"}{s.approver ? ` · approved by ${s.approver}` : ""}{s.issued_at ? ` · issued ${fmtDateTime(s.issued_at, ctx.company.timezone)}` : ""}</p></Panel>
-        <Panel title="Workflow">
+        <Panel title={tr("Calculation")}><dl className="space-y-1 text-sm"><div className="flex justify-between"><dt className="text-muted">{tr("Net sales (after exclusions and adjustments)")}</dt><dd className="num">{m(s.base_minor)}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">{tr("Rule v{0}", s.rule_version)}</dt><dd>{s.rule_type === "fixed" ? tr("Fixed {0}", m(s.fixed_minor!)) : `${(s.rate_bp! / 100).toFixed(2)}%${s.rule_type === "percent_with_minimum" ? tr(", minimum {0}", m(s.minimum_minor!)) : ""}`}</dd></div>
+          {s.minimum_applied && <p className="text-xs text-warn">{tr("The minimum guarantee applied.")}</p>}
+          <div className="flex justify-between border-t border-line pt-1 text-base font-semibold"><dt>{tr("Royalty due")}</dt><dd className="num">{m(s.royalty_minor)}</dd></div></dl>
+          <p className="mt-2 text-xs text-muted">{tr("Prepared by {0}{1}{2}", s.preparer ?? "—", s.approver ? tr(" · approved by {0}", s.approver) : "", s.issued_at ? tr(" · issued {0}", fmtDateTime(s.issued_at, ctx.company.timezone)) : "")}</p></Panel>
+        <Panel title={tr("Workflow")}>
           <div className="space-y-2">
-            {s.status === "draft" && <>{act("in_review", "Send for review")}{act("void", "Void draft", "danger")}</>}
-            {s.status === "in_review" && (approve ? <>{act("approved", "Approve")}{act("draft", "Send back with a reason", "secondary", <Field label="What needs fixing" name="reason" required />)}</> : <p className="text-sm text-muted">Waiting for someone with approval authority. {s.prepared_by === ctx.user.id ? "You prepared this, so someone else must approve it." : ""}</p>)}
-            {s.status === "approved" && approve && <>{act("issued", "Issue to partner", "primary", <Field label="Payment terms (days)" name="days" type="number" defaultValue="14" min={1} max={120} />)}{act("void", "Void", "danger")}</>}
-            {s.status === "issued" && <p className="text-sm">Issued statements can't be changed. Corrections are made with an adjustment on the next statement.</p>}
+            {s.status === "draft" && <>{act("in_review", tr("Send for review"))}{act("void", tr("Void draft"), "danger")}</>}
+            {s.status === "in_review" && (approve ? <>{act("approved", tr("Approve"))}{act("draft", tr("Send back with a reason"), "secondary", <Field label={tr("What needs fixing")} name="reason" required />)}</> : <p className="text-sm text-muted">{tr("Waiting for someone with approval authority. {0}", s.prepared_by === ctx.user.id ? tr("You prepared this, so someone else must approve it.") : "")}</p>)}
+            {s.status === "approved" && approve && <>{act("issued", tr("Issue to partner"), "primary", <Field label={tr("Payment terms (days)")} name="days" type="number" defaultValue="14" min={1} max={120} />)}{act("void", tr("Void"), "danger")}</>}
+            {s.status === "issued" && <p className="text-sm">{tr("Issued statements can't be changed. Corrections are made with an adjustment on the next statement.")}</p>}
           </div></Panel>
-        {s.status === "issued" && <Panel title="Payment status" className="lg:col-span-2"><p className="text-sm">Due {fmtDate(s.due_date)} · outstanding <strong className="tabular-nums">{m(s.outstanding)}</strong></p>
-          {d.alloc.length > 0 && <TableWrap label="Payments applied"><thead><tr><Th>Received</Th><Th>Reference</Th><Th num>Applied</Th></tr></thead><tbody>{d.alloc.map((a, i) => <tr key={i}><Td>{fmtDate(a.received_on)}</Td><Td>{a.reference || "—"}</Td><Td num>{m(a.amount_minor)}</Td></tr>)}</tbody></TableWrap>}
-          {Number(s.outstanding) > 0 && <p className="mt-1 text-sm"><Link className="font-medium text-brand" href="/royalties?tab=payments">Record a payment</Link></p>}</Panel>}
+        {s.status === "issued" && <Panel title={tr("Payment status")} className="lg:col-span-2"><p className="text-sm">{tr("Due {0} · outstanding", fmtDate(s.due_date))} <strong className="tabular-nums">{m(s.outstanding)}</strong></p>
+          {d.alloc.length > 0 && <TableWrap label={tr("Payments applied")}><thead><tr><Th>{tr("Received")}</Th><Th>{tr("Reference")}</Th><Th num>{tr("Applied")}</Th></tr></thead><tbody>{d.alloc.map((a, i) => <tr key={i}><Td>{fmtDate(a.received_on)}</Td><Td>{a.reference || "—"}</Td><Td num>{m(a.amount_minor)}</Td></tr>)}</tbody></TableWrap>}
+          {Number(s.outstanding) > 0 && <p className="mt-1 text-sm"><Link className="font-medium text-brand" href="/royalties?tab=payments">{tr("Record a payment")}</Link></p>}</Panel>}
       </div>
     </>
   );

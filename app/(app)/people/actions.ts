@@ -22,7 +22,7 @@ export async function inviteMember(f: FormData) {
       return (await db.one<{ id: string }>("insert into invitations(company_id, email, role_id, branch_ids, brand_ids, region_ids, invited_by) values ($1,$2,$3,$4,$5,$6,$7) returning id", [ctx.companyId, email, roleId, branches, brands, regions, ctx.user.id]))!.id;
     });
     const token = await issueToken("invitation", null, "7 days", { invitation_id: inv, company_id: ctx.companyId });
-    await sendMail(email, `You're invited to ${ctx.company.name}`, `${ctx.user.displayName || ctx.user.email} invited you to join ${ctx.company.name}.\n\nAccept the invitation: ${link(`/invite/${token}`)}\n\nThis link works for 7 days.`);
+    await sendMail(email, (tr) => [tr("You're invited to {0}", ctx.company.name), tr("{0} invited you to join {1}.\n\nAccept the invitation: {2}\n\nThis link works for 7 days.", ctx.user.displayName || ctx.user.email, ctx.company.name, link(`/invite/${token}`))]);
   });
 }
 
@@ -89,6 +89,6 @@ export async function inviteExternal(f: FormData) {
       return (await db.one<{ id: string }>("insert into invitations(company_id, email, role_id, branch_ids, invited_by, external_kind, supplier_id) values ($1,$2,$3,$4,$5,$6,$7) returning id", [ctx.companyId, email, roleId, kind === "supplier" ? [] : branches, ctx.user.id, kind, supplier]))!.id;
     });
     const token = await issueToken("invitation", null, "7 days", { invitation_id: inv, company_id: ctx.companyId });
-    await sendMail(email, `${ctx.company.name} has given you portal access`, `${ctx.user.displayName || ctx.user.email} invited you to the ${ctx.company.name} portal as ${kind === "auditor" ? "an auditor" : `a ${kind}`}.\n\nAccept: ${link(`/invite/${token}`)}\n\nThis link works for 7 days.`);
+    await sendMail(email, (tr) => [tr("{0} has given you portal access", ctx.company.name), tr("{0} invited you to the {1} portal as {2}.\n\nAccept: {3}\n\nThis link works for 7 days.", ctx.user.displayName || ctx.user.email, ctx.company.name, tr(kind === "auditor" ? "an auditor" : kind === "supplier" ? "a supplier" : "a contractor"), link(`/invite/${token}`))]);
   });
 }

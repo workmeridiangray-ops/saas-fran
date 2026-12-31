@@ -1,3 +1,4 @@
+import { loadLocale, tr } from "@/lib/t";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asUser } from "@/lib/db";
@@ -15,7 +16,8 @@ import { fmtDateTime, titleCase } from "@/lib/format";
 const TONE: Record<string, Tone> = { draft: "neutral", submitted: "info", approved: "ok", rejected: "danger", ordered: "info", closed: "ok", cancelled: "neutral" };
 
 export default async function RequisitionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
-  const ctx = await requireCtx(); const denied = guard(ctx, "purchasing", { module: "purchasing", what: "purchasing" }); if (denied) return denied;
+  await loadLocale();
+  const ctx = await requireCtx(); const denied = guard(ctx, "purchasing", { module: "purchasing", what: tr("purchasing") }); if (denied) return denied;
   const { id } = await params; const { ok, err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
@@ -31,20 +33,20 @@ export default async function RequisitionPage({ params, searchParams }: { params
   const post = (action: (f: FormData) => Promise<never>, label: string, variant: "primary" | "secondary" | "danger" = "primary") => <form action={action}><input type="hidden" name="id" value={id} /><SubmitButton variant={variant} pending="…">{label}</SubmitButton></form>;
   return (
     <>
-      <nav aria-label="Breadcrumb" className="mb-1 text-sm text-muted"><Link href="/purchasing" className="text-brand">Purchasing</Link> / {r.number}</nav>
-      <PageHeader title={r.number} description={`${r.supplier} → ${r.branch} · requested by ${r.requester ?? "—"} on ${fmtDateTime(r.created_at, ctx.company.timezone)}`} actions={<Status tone={TONE[r.status] ?? "neutral"}>{titleCase(r.status)}</Status>} />
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/purchasing" className="text-brand">{tr("Purchasing")}</Link> / {r.number}</nav>
+      <PageHeader title={r.number} description={tr("{0} → {1} · requested by {2} on {3}", r.supplier, r.branch, r.requester ?? "—", fmtDateTime(r.created_at, ctx.company.timezone))} actions={<Status tone={TONE[r.status] ?? "neutral"}>{tr(titleCase(r.status))}</Status>} />
       <Flash ok={ok} err={err} />
       <div className="mb-2 flex flex-wrap gap-1">
-        {(r.status === "draft" || r.status === "rejected") && r.requester_id === ctx.user.id && <>{post(submitRequisition, r.status === "rejected" ? "Resubmit for approval" : "Submit for approval")}{post(cancelRequisition, "Cancel requisition", "danger")}</>}
-        {r.status === "approved" && ctx.has("create", "purchasing") && post(placeOrder, "Place order")}
-        {d.approval && <Link className="inline-flex min-h-touch items-center text-sm font-medium text-brand" href={`/approvals?tab=decided&open=${d.approval.id}`}>View approval</Link>}
-        {d.po && <Link className="inline-flex min-h-touch items-center text-sm font-medium text-brand" href={`/purchasing/orders/${d.po.id}`}>Order {d.po.number}</Link>}
+        {(r.status === "draft" || r.status === "rejected") && r.requester_id === ctx.user.id && <>{post(submitRequisition, r.status === "rejected" ? tr("Resubmit for approval") : tr("Submit for approval"))}{post(cancelRequisition, tr("Cancel requisition"), "danger")}</>}
+        {r.status === "approved" && ctx.has("create", "purchasing") && post(placeOrder, tr("Place order"))}
+        {d.approval && <Link className="inline-flex min-h-touch items-center text-sm font-medium text-brand" href={`/approvals?tab=decided&open=${d.approval.id}`}>{tr("View approval")}</Link>}
+        {d.po && <Link className="inline-flex min-h-touch items-center text-sm font-medium text-brand" href={`/purchasing/orders/${d.po.id}`}>{tr("Order {0}", d.po.number)}</Link>}
       </div>
-      <TableWrap label="Requested items"><thead><tr><Th>Item</Th><Th num>Qty</Th><Th num>Unit price</Th><Th num>Tax</Th><Th num>Line total</Th></tr></thead>
+      <TableWrap label={tr("Requested items")}><thead><tr><Th>{tr("Item")}</Th><Th num>{tr("Qty")}</Th><Th num>{tr("Unit price")}</Th><Th num>{tr("Tax")}</Th><Th num>{tr("Line total")}</Th></tr></thead>
         <tbody>{d.lines.map((l, i) => <tr key={i}><Td>{l.name}<span className="block text-xs text-muted">{l.sku}</span></Td><Td num>{Number(l.qty)}</Td><Td num>{money(l.unit_price_minor)}</Td><Td num>{(l.tax_bp / 100).toFixed(1)}%</Td><Td num>{money(lineTotalMinor(Number(l.qty), Number(l.unit_price_minor), l.tax_bp))}</Td></tr>)}
-          <tr><Td className="font-semibold">Total</Td><Td /><Td /><Td /><Td num className="font-semibold">{money(r.total_minor)}</Td></tr></tbody></TableWrap>
-      {r.note && <p className="mt-1 text-sm"><span className="text-xs text-muted">Note</span><br />{r.note}</p>}
-      <div className="mt-3 max-w-prose"><Attachments ctx={ctx} table="requisitions" id={id} back={`/purchasing/${id}`} title="Quotes and files" /></div>
+          <tr><Td className="font-semibold">{tr("Total")}</Td><Td /><Td /><Td /><Td num className="font-semibold">{money(r.total_minor)}</Td></tr></tbody></TableWrap>
+      {r.note && <p className="mt-1 text-sm"><span className="text-xs text-muted">{tr("Note")}</span><br />{r.note}</p>}
+      <div className="mt-3 max-w-prose"><Attachments ctx={ctx} table="requisitions" id={id} back={`/purchasing/${id}`} title={tr("Quotes and files")} /></div>
     </>
   );
 }

@@ -26,7 +26,7 @@ export async function runDueReports(now = new Date()): Promise<{ sent: number; f
       const allowed = await asUser(s.created_by, async (db) => (await db.one<{ ok: boolean }>("select app.has_perm($1, $2, $3) ok", [s.company_id, def.resource, def.action]))!.ok);
       if (!allowed) { await asService((db) => db.q("update report_schedules set active = false where id = $1", [s.id])); throw new Error("The person who scheduled this no longer has permission, so it was switched off."); }
       const r = (await runReport(s.created_by, s.company_id, s.kind))!;
-      for (const to of s.recipients) await sendMail(to, `${def.label} report: ${s.company}`, `Your scheduled ${def.label} report is attached (${r.rows} rows).`, [{ filename: `${def.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "report"}-${now.toISOString().slice(0, 10)}.csv`, content: r.csv }]);
+      for (const to of s.recipients) await sendMail(to, (tr) => [tr("{0} report: {1}", tr(def.label), s.company), tr("Your scheduled {0} report is attached ({1} rows).", tr(def.label), r.rows)], [{ filename: `${def.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "report"}-${now.toISOString().slice(0, 10)}.csv`, content: r.csv }]);
       await log("ok", r.rows); out.sent++;
     } catch (e) { await log("failed", 0, (e as Error).message.slice(0, 300)); out.failed++; }
     await asService((db) => db.q("update report_schedules set last_run_at = $2 where id = $1", [s.id, now]));

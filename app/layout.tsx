@@ -1,9 +1,10 @@
+import { loadLocale } from "@/lib/t";
 import type { Metadata } from "next";
 import "@fontsource-variable/inter";
 import "./globals.css";
 import { Suspense } from "react";
 import { Remember } from "@/components/ui/Remember";
-import { getLocale } from "@/lib/i18n";
+import { LocaleProvider } from "@/components/i18n/LocaleProvider";
 
 export const metadata: Metadata = {
   title: { default: "Network Manager", template: "%s · Network Manager" },
@@ -19,11 +20,12 @@ export const metadata: Metadata = {
 const WAIT_FOR_PAGE = `(function(q){q.reduce=function(){return new Promise(function(r){document.readyState==="loading"?document.addEventListener("DOMContentLoaded",function(){r()}):r()})};self.__next_s=q})([0])`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const locale = await getLocale();
+  const locale = await loadLocale();
+  
   return (
     <html lang={locale}>
       <head><script dangerouslySetInnerHTML={{ __html: WAIT_FOR_PAGE }} /></head>
-      <body className="min-h-screen font-sans text-base antialiased">{children}<Suspense fallback={null}><Remember /></Suspense></body>
+      <body className="min-h-screen font-sans text-base antialiased"><LocaleProvider locale={locale}>{children}<Suspense fallback={null}><Remember /></Suspense></LocaleProvider></body>
     </html>
   );
 }

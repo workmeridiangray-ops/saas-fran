@@ -1,3 +1,4 @@
+import { tr } from "@/lib/t";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
@@ -46,7 +47,7 @@ export function PageHeader({ title, description, actions, updated }: {
       <div>
         <h1 className="text-2xl font-semibold text-ink">{title}</h1>
         {description && <p className="mt-0.5 max-w-prose text-sm text-muted">{description}</p>}
-        {updated && <p className="mt-0.5 text-xs text-muted">Updated {updated}</p>}
+        {updated && <p className="mt-0.5 text-xs text-muted">{tr("Updated {0}", updated)}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-1">{actions}</div>}
     </header>

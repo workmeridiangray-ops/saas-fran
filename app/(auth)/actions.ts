@@ -7,6 +7,7 @@ import { consumeToken, issueToken } from "@/lib/auth/tokens";
 import { verifyTotp } from "@/lib/auth/totp";
 import { createSession, currentSession, endSession, setWorkspace } from "@/lib/auth/session";
 import { link, sendMail } from "@/lib/mail";
+import { getLocale } from "@/lib/t";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const safeNext = (n: string) => (n.startsWith("/") && !n.startsWith("//") && !n.includes("\\") ? n : "/");
@@ -18,18 +19,18 @@ export async function signUp(f: FormData) {
     if (!EMAIL.test(email)) fail("Enter a valid email address.");
     if (name.length < 2) fail("Enter your name.");
     const problem = passwordProblem(password, email); if (problem) fail(problem);
-    const hash = await hashPassword(password);
+    const hash = await hashPassword(password), locale = await getLocale();
     const created = await asService(async (db) => {
       const existing = await db.one("select id from identity.users where email = $1", [email]);
       if (existing) return null;
       const u = (await db.one<{ id: string }>("insert into identity.users(email, password_hash, display_name) values ($1,$2,$3) returning id", [email, hash, name]))!;
-      await db.q("insert into public.profiles(id, display_name, email) values ($1,$2,$3)", [u.id, name, email]);
+      await db.q("insert into public.profiles(id, display_name, email, locale) values ($1,$2,$3,$4)", [u.id, name, email, locale]);
       return u.id;
     });
     // Same response either way, so the form can't be used to discover who has an account.
-    if (!created) { await sendMail(email, "You already have an account", `Someone tried to create an account with this address. If it was you, sign in or reset your password: ${link("/signin")}`); return; }
+    if (!created) { await sendMail(email, (tr) => [tr("You already have an account"), tr("Someone tried to create an account with this address. If it was you, sign in or reset your password: {0}", link("/signin"))]); return; }
     const token = await issueToken("verify_email", created, "2 days");
-    await sendMail(email, "Confirm your email", `Welcome. Confirm your address to finish creating your account:\n\n${link(`/verify?token=${token}&next=${encodeURIComponent(next)}`)}\n\nThis link works for 2 days.`);
+    await sendMail(email, (tr) => [tr("Confirm your email"), tr("Welcome. Confirm your address to finish creating your account:\n\n{0}\n\nThis link works for 2 days.", link(`/verify?token=${token}&next=${encodeURIComponent(next)}`))]);
   });
 }
 
@@ -46,7 +47,7 @@ export async function resendVerification(f: FormData) {
   const email = str(f, "email").toLowerCase();
   return run("/verify", "/verify?sent=1", "If that address has an unconfirmed account, we've sent a new link.", async () => {
     const u = await asService((db) => db.one<{ id: string }>("select id from identity.users where email = $1 and email_verified_at is null", [email]));
-    if (u) { const t = await issueToken("verify_email", u.id, "2 days"); await sendMail(email, "Confirm your email", `Confirm your address: ${link(`/verify?token=${t}`)}`); }
+    if (u) { const t = await issueToken("verify_email", u.id, "2 days"); await sendMail(email, (tr) => [tr("Confirm your email"), tr("Confirm your address: {0}", link(`/verify?token=${t}`))]); }
   });
 }
 
@@ -111,7 +112,7 @@ export async function requestReset(f: FormData) {
   const email = str(f, "email").toLowerCase();
   return run("/forgot", "/forgot", "If that address has an account, we've sent a reset link. It works for one hour.", async () => {
     const u = await asService((db) => db.one<{ id: string }>("select id from identity.users where email = $1 and status = 'active'", [email]));
-    if (u) { const t = await issueToken("reset_password", u.id, "1 hour"); await sendMail(email, "Reset your password", `Choose a new password: ${link(`/reset?token=${t}`)}\n\nIf you didn't ask for this, ignore this email; your password hasn't changed.`); }
+    if (u) { const t = await issueToken("reset_password", u.id, "1 hour"); await sendMail(email, (tr) => [tr("Reset your password"), tr("Choose a new password: {0}\n\nIf you didn't ask for this, ignore this email; your password hasn't changed.", link(`/reset?token=${t}`))]); }
   });
 }
 

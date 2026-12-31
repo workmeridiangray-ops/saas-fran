@@ -1,3 +1,4 @@
+import { loadLocale, tr } from "@/lib/t";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asUser } from "@/lib/db";
@@ -14,7 +15,8 @@ import { fmtDateTime, titleCase } from "@/lib/format";
 const TONE: Record<string, Tone> = { open: "info", in_progress: "info", blocked: "warn", done: "ok", cancelled: "neutral" };
 
 export default async function TaskPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
-  const ctx = await requireCtx(); const denied = guard(ctx, "tasks", { module: "tasks", what: "tasks" }); if (denied) return denied;
+  await loadLocale();
+  const ctx = await requireCtx(); const denied = guard(ctx, "tasks", { module: "tasks", what: tr("tasks") }); if (denied) return denied;
   const { id } = await params; const { ok, err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
@@ -27,27 +29,27 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
   const btn = (to: string, label: string, variant: "primary" | "secondary" | "danger" = "secondary") => <form key={to} action={setTaskStatus}><input type="hidden" name="id" value={id} /><input type="hidden" name="to" value={to} /><SubmitButton variant={variant} pending="…">{label}</SubmitButton></form>;
   return (
     <>
-      <nav aria-label="Breadcrumb" className="mb-1 text-sm text-muted"><Link href="/tasks" className="text-brand">Tasks</Link> / {t.title}</nav>
-      <PageHeader title={t.title} description={`${t.branch ?? "Company-wide"} · assigned to ${t.assignee ?? "nobody"} · created by ${t.creator ?? "—"}`} actions={<Status tone={TONE[t.status] ?? "neutral"}>{titleCase(t.status)}</Status>} />
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/tasks" className="text-brand">{tr("Tasks")}</Link> / {t.title}</nav>
+      <PageHeader title={t.title} description={tr("{0} · assigned to {1} · created by {2}", t.branch ?? tr("Company-wide"), t.assignee ?? tr("nobody"), t.creator ?? "—")} actions={<Status tone={TONE[t.status] ?? "neutral"}>{tr(titleCase(t.status))}</Status>} />
       <Flash ok={ok} err={err} />
       <CustomValuesList entity="tasks" id={t.id} userId={ctx.user.id} companyId={ctx.companyId} />
       <div className="grid gap-3 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-2">
-          <Panel title="Details"><p className="whitespace-pre-wrap text-sm">{t.description || "No details."}</p>
-            <dl className="mt-2 grid gap-1 text-sm sm:grid-cols-3"><div><dt className="text-xs text-muted">Due</dt><dd>{fmtDateTime(t.due_at, t.tz ?? ctx.company.timezone)}</dd></div><div><dt className="text-xs text-muted">Priority</dt><dd>{titleCase(t.priority)}</dd></div><div><dt className="text-xs text-muted">Completed</dt><dd>{fmtDateTime(t.completed_at, t.tz ?? ctx.company.timezone)}</dd></div></dl>
-            {t.evidence_note && <p className="mt-2 text-sm"><span className="text-xs text-muted">Proof of completion</span><br />{t.evidence_note}</p>}</Panel>
-          <Panel title="Comments">
-            {d.comments.length === 0 ? <p className="text-sm text-muted">No comments yet.</p> : <ul className="space-y-1.5">{d.comments.map((c, i) => <li key={i} className="text-sm"><strong className="font-medium">{c.author}</strong> <span className="text-xs text-muted">{fmtDateTime(c.created_at, ctx.company.timezone)}</span><br />{c.body}</li>)}</ul>}
-            <form action={addTaskComment} className="mt-2 space-y-1"><input type="hidden" name="id" value={id} /><TextArea label="Add a comment" name="body" rows={2} /><SubmitButton variant="secondary" pending="Posting…">Post comment</SubmitButton></form>
+          <Panel title={tr("Details")}><p className="whitespace-pre-wrap text-sm">{t.description || tr("No details.")}</p>
+            <dl className="mt-2 grid gap-1 text-sm sm:grid-cols-3"><div><dt className="text-xs text-muted">{tr("Due")}</dt><dd>{fmtDateTime(t.due_at, t.tz ?? ctx.company.timezone)}</dd></div><div><dt className="text-xs text-muted">{tr("Priority")}</dt><dd>{tr(titleCase(t.priority))}</dd></div><div><dt className="text-xs text-muted">{tr("Completed")}</dt><dd>{fmtDateTime(t.completed_at, t.tz ?? ctx.company.timezone)}</dd></div></dl>
+            {t.evidence_note && <p className="mt-2 text-sm"><span className="text-xs text-muted">{tr("Proof of completion")}</span><br />{t.evidence_note}</p>}</Panel>
+          <Panel title={tr("Comments")}>
+            {d.comments.length === 0 ? <p className="text-sm text-muted">{tr("No comments yet.")}</p> : <ul className="space-y-1.5">{d.comments.map((c, i) => <li key={i} className="text-sm"><strong className="font-medium">{c.author}</strong> <span className="text-xs text-muted">{fmtDateTime(c.created_at, ctx.company.timezone)}</span><br />{c.body}</li>)}</ul>}
+            <form action={addTaskComment} className="mt-2 space-y-1"><input type="hidden" name="id" value={id} /><TextArea label={tr("Add a comment")} name="body" rows={2} /><SubmitButton variant="secondary" pending={tr("Posting…")}>{tr("Post comment")}</SubmitButton></form>
           </Panel>
         </div>
-        <Panel title="Update">
-          {closed ? <><p className="mb-1 text-sm text-muted">This task is {t.status}. Reopen it to continue.</p>{btn("open", "Reopen")}</> : (
+        <Panel title={tr("Update")}>
+          {closed ? <><p className="mb-1 text-sm text-muted">{tr("This task is {0}. Reopen it to continue.", tr(titleCase(t.status)).toLowerCase())}</p>{btn("open", tr("Reopen"))}</> : (
             <div className="space-y-2">
-              <div className="flex flex-wrap gap-1">{t.status !== "in_progress" && btn("in_progress", "Start")}{t.status !== "blocked" && btn("blocked", "Mark blocked")}{btn("cancelled", "Cancel task", "danger")}</div>
+              <div className="flex flex-wrap gap-1">{t.status !== "in_progress" && btn("in_progress", tr("Start"))}{t.status !== "blocked" && btn("blocked", tr("Mark blocked"))}{btn("cancelled", tr("Cancel task"), "danger")}</div>
               <form action={setTaskStatus} className="space-y-1.5 border-t border-line pt-2"><input type="hidden" name="id" value={id} /><input type="hidden" name="to" value="done" />
-                <Field label={t.requires_evidence ? "Proof of completion (required)" : "Completion note"} name="evidence_note" required={t.requires_evidence} hint={t.requires_evidence ? "Say what was done and where the evidence is." : undefined} />
-                <SubmitButton pending="Completing…">Mark done</SubmitButton></form>
+                <Field label={t.requires_evidence ? tr("Proof of completion (required)") : tr("Completion note")} name="evidence_note" required={t.requires_evidence} hint={t.requires_evidence ? tr("Say what was done and where the evidence is.") : undefined} />
+                <SubmitButton pending={tr("Completing…")}>{tr("Mark done")}</SubmitButton></form>
             </div>
           )}
         </Panel>

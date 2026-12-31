@@ -1,12 +1,14 @@
+import { loadLocale, pageTitle, tr } from "@/lib/t";
 import { asService } from "@/lib/db";
 import { Metric, PageHeader, Panel, Status } from "@/components/ui";
 import { Flash } from "@/components/ui/flash";
 import { formatMinor } from "@/lib/rules/money";
 import { fmtDate } from "@/lib/format";
 
-export const metadata = { title: "Platform overview" };
+export const generateMetadata = pageTitle("Platform overview");
 
 export default async function Overview({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
+  await loadLocale();
   const { ok, err } = await searchParams;
   const d = await asService(async (db) => ({
     byStatus: await db.q<{ status: string; n: string }>("select status, count(*) n from companies group by status order by status"),
@@ -18,14 +20,14 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const count = (s: string) => d.byStatus.find((x) => x.status === s)?.n ?? "0";
   return (
     <>
-      <PageHeader title="Platform overview" /><Flash ok={ok} err={err} />
+      <PageHeader title={tr("Platform overview")} /><Flash ok={ok} err={err} />
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Paying companies" value={count("active")} href="/platform/companies?status=active" note={`${count("trial")} on trial`} />
-        <Metric label="Monthly recurring revenue" value={formatMinor(d.mrr, "USD")} href="/platform/companies?status=active" note="Active subscriptions at their plan version's price" />
-        <Metric label="Unpaid invoices" value={formatMinor(Number(d.open!.total), "USD")} href="/platform/invoices" note={`${d.open!.n} open · ${d.overdue} overdue`} tone={d.overdue ? "danger" : "neutral"} />
-        <Metric label="Past due or suspended" value={String(Number(count("past_due")) + Number(count("suspended")))} href="/platform/companies?status=suspended" note="Need collection follow-up" tone="warn" />
+        <Metric label={tr("Paying companies")} value={count("active")} href="/platform/companies?status=active" note={tr("{0} on trial", count("trial"))} />
+        <Metric label={tr("Monthly recurring revenue")} value={formatMinor(d.mrr, "USD")} href="/platform/companies?status=active" note={tr("Active subscriptions at their plan version's price")} />
+        <Metric label={tr("Unpaid invoices")} value={formatMinor(Number(d.open!.total), "USD")} href="/platform/invoices" note={tr("{0} open · {1} overdue", d.open!.n, d.overdue)} tone={d.overdue ? "danger" : "neutral"} />
+        <Metric label={tr("Past due or suspended")} value={String(Number(count("past_due")) + Number(count("suspended")))} href="/platform/companies?status=suspended" note={tr("Need collection follow-up")} tone="warn" />
       </div>
-      <div className="mt-3 max-w-prose"><Panel title="Trials ending within 7 days">{d.trials.length === 0 ? <p className="text-sm text-muted">None.</p> : <ul className="divide-y divide-line">{d.trials.map((t) => <li key={t.id} className="flex justify-between py-1 text-sm"><a className="font-medium text-brand" href={`/platform/companies/${t.id}`}>{t.name}</a><span>{fmtDate(t.end)}</span></li>)}</ul>}</Panel></div>
+      <div className="mt-3 max-w-prose"><Panel title={tr("Trials ending within 7 days")}>{d.trials.length === 0 ? <p className="text-sm text-muted">{tr("None.")}</p> : <ul className="divide-y divide-line">{d.trials.map((t) => <li key={t.id} className="flex justify-between py-1 text-sm"><a className="font-medium text-brand" href={`/platform/companies/${t.id}`}>{t.name}</a><span>{fmtDate(t.end)}</span></li>)}</ul>}</Panel></div>
     </>
   );
 }

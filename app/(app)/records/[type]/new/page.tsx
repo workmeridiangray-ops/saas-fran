@@ -1,3 +1,4 @@
+import { loadLocale, tr } from "@/lib/t";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asUser } from "@/lib/db";
@@ -14,21 +15,22 @@ import { Flash } from "@/components/ui/flash";
 import { PageHeader } from "@/components/ui";
 
 export default async function NewRecord({ params, searchParams }: { params: Promise<{ type: string }>; searchParams: Promise<{ err?: string }> }) {
-  const ctx = await requireCtx(); const denied = guard(ctx, "records", { action: "create", what: "adding records" }); if (denied) return denied;
+  await loadLocale();
+  const ctx = await requireCtx(); const denied = guard(ctx, "records", { action: "create", what: tr("adding records") }); if (denied) return denied;
   const { type } = await params; const { err } = await searchParams;
   const d = await asUser(ctx.user.id, async (db) => { const t = await loadType(db, ctx.companyId, type); if (!t) return null; return { t, defs: await loadFields(db, ctx.companyId, "records", t.id), branches: await branchOptions(db, ctx.companyId) }; });
   if (!d || d.t.archived) notFound();
   return (
     <>
-      <PageHeader title={`Add ${d.t.singular.toLowerCase()}`} description={`It starts as ${d.t.statuses[0]}.`} />
+      <PageHeader title={tr("Add {0}", d.t.singular.toLowerCase())} description={tr("It starts as {0}.", d.t.statuses[0])} />
       <Flash err={err} />
       <FormCard>
         <form action={createRecord} className="space-y-2">
           <input type="hidden" name="type" value={d.t.slug} />
-          <Field label="Title" name="title" required maxLength={200} />
-          <Select label="Branch" name="branch_id" options={d.branches.map((b) => ({ value: b.id, label: b.name }))} placeholder="Not tied to a branch" />
+          <Field label={tr("Title")} name="title" required maxLength={200} />
+          <Select label={tr("Branch")} name="branch_id" options={d.branches.map((b) => ({ value: b.id, label: b.name }))} placeholder={tr("Not tied to a branch")} />
           <CustomFields defs={d.defs} />
-          <div className="flex gap-1"><SubmitButton pending="Saving…">Save</SubmitButton><Link href={`/records/${d.t.slug}`} className="inline-flex min-h-touch items-center px-2 text-sm font-medium text-brand">Cancel</Link></div>
+          <div className="flex gap-1"><SubmitButton pending={tr("Saving…")}>{tr("Save")}</SubmitButton><Link href={`/records/${d.t.slug}`} className="inline-flex min-h-touch items-center px-2 text-sm font-medium text-brand">{tr("Cancel")}</Link></div>
         </form>
       </FormCard>
     </>

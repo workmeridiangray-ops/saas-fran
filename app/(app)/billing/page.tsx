@@ -1,3 +1,4 @@
+import { loadLocale, pageTitle, tr } from "@/lib/t";
 import Link from "next/link";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
@@ -12,13 +13,14 @@ import { evaluatePlanChange, type PlanDef } from "@/lib/rules/plan-limits";
 import { formatMinor } from "@/lib/rules/money";
 import { fmtDate } from "@/lib/format";
 
-export const metadata = { title: "Plan & billing" };
+export const generateMetadata = pageTitle("Plan & billing");
 interface PV { plan_id: string; name: string; version: number; monthly_price_minor: string; currency: string; max_branches: number | null; max_users: number | null; storage_mb: number | null; modules: string[] }
-const lim = (n: number | null) => (n === null ? "Unlimited" : n.toLocaleString("en"));
+const lim = (n: number | null) => (n === null ? tr("Unlimited") : n.toLocaleString("en"));
 const INV_TONE: Record<string, Tone> = { open: "warn", paid: "ok", void: "neutral" };
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ to?: string; changed?: string; paid?: string; cancelled?: string; ok?: string; err?: string }> }) {
-  const ctx = await requireCtx(); const denied = guard(ctx, "billing", { what: "billing" }); if (denied) return denied;
+  await loadLocale();
+  const ctx = await requireCtx(); const denied = guard(ctx, "billing", { what: tr("billing") }); if (denied) return denied;
   const { to, changed, paid, cancelled, ok, err } = await searchParams;
   const m = (n: number | string, cur = ctx.company.currency) => formatMinor(Number(n), cur);
   const d = await asUser(ctx.user.id, async (db) => {
@@ -47,38 +49,38 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const openInv = d.invoices.filter((i) => i.status === "open");
   return (
     <>
-      <PageHeader title="Plan & billing" description="Your SaaS subscription. Franchise royalties are separate and live under Sales & royalties." />
+      <PageHeader title={tr("Plan & billing")} description={tr("Your SaaS subscription. Franchise royalties are separate and live under Sales & royalties.")} />
       <Flash ok={ok} err={err} />
-      {changed && <div className="mb-2 max-w-prose"><Alert tone="ok" title={changed === "now" ? "Plan changed" : "Plan change scheduled"}>{changed === "now" ? "It applies now, during your trial." : `It starts at your next renewal on ${fmtDate(d.sub?.current_period_end)}. Nothing was deleted and past invoices are unchanged.`}</Alert></div>}
+      {changed && <div className="mb-2 max-w-prose"><Alert tone="ok" title={changed === "now" ? tr("Plan changed") : tr("Plan change scheduled")}>{changed === "now" ? tr("It applies now, during your trial.") : tr("It starts at your next renewal on {0}. Nothing was deleted and past invoices are unchanged.", fmtDate(d.sub?.current_period_end))}</Alert></div>}
       {paid && <div className="mb-2 max-w-prose">{d.invoices.some((i) => i.number === paid && i.status === "paid")
-        ? <Alert tone="ok" title="Payment received">Invoice {paid} is paid. Thank you.</Alert>
-        : <Alert tone="info" title="Confirming your payment">Your card provider is confirming the payment for {paid}. This usually takes a few seconds; refresh to check.</Alert>}</div>}
-      {cancelled && <div className="mb-2 max-w-prose"><Alert tone="info" title="Payment cancelled">Nothing was charged. The invoice is still open.</Alert></div>}
-      {openInv.length > 0 && <div className="mb-2 max-w-prose"><Alert tone="warn" title={`${openInv.length} unpaid invoice${openInv.length > 1 ? "s" : ""}`}>{cardPayments() ? "Pay by card below, or by bank transfer. " : ""}{instructions(openInv[0]!)}</Alert></div>}
+        ? <Alert tone="ok" title={tr("Payment received")}>{tr("Invoice {0} is paid. Thank you.", paid)}</Alert>
+        : <Alert tone="info" title={tr("Confirming your payment")}>{tr("Your card provider is confirming the payment for {0}. This usually takes a few seconds; refresh to check.", paid)}</Alert>}</div>}
+      {cancelled && <div className="mb-2 max-w-prose"><Alert tone="info" title={tr("Payment cancelled")}>{tr("Nothing was charged. The invoice is still open.")}</Alert></div>}
+      {openInv.length > 0 && <div className="mb-2 max-w-prose"><Alert tone="warn" title={tr("{0} unpaid invoice{1}", openInv.length, openInv.length > 1 ? "s" : "")}>{cardPayments() ? tr("Pay by card below, or by bank transfer. ") : ""}{instructions(openInv[0]!)}</Alert></div>}
       <div className="grid gap-3 xl:grid-cols-3">
-        <Panel title="Your plan"><p className="text-lg font-semibold">{cur.name} <Status tone={trial ? "info" : d.sub?.status === "active" ? "ok" : "warn"}>{trial ? "Trial" : d.sub ? d.sub.status.replace("_", " ").replace(/^./, (c) => c.toUpperCase()) : ""}</Status></p>
-          <p className="text-sm text-muted">{m(cur.monthly_price_minor, cur.currency)} per month · v{cur.version}</p>
-          <p className="mt-1 text-sm">{trial ? `Trial ends ${fmtDate(d.sub?.current_period_end)}.` : `Renews ${fmtDate(d.sub?.current_period_end)}.`}</p>
-          {d.sub?.pending_plan_id && d.sub.pending_plan_id !== cur.plan_id && <div className="mt-1 text-sm"><Status tone="info">Scheduled</Status> Moving to {d.plans.find((p) => p.plan_id === d.sub!.pending_plan_id)?.name} at renewal.{canConfig && <form action={cancelPendingChange} className="mt-0.5"><SubmitButton variant="secondary" pending="…">Keep current plan</SubmitButton></form>}</div>}
-          <dl className="mt-2 space-y-1 border-t border-line pt-2 text-sm">{([["Branches", d.usage.branches, cur.max_branches], ["Users", d.usage.users, cur.max_users], ["Storage (MB)", d.usage.storageMb, cur.storage_mb]] as const).map(([l, u, x]) => {
-            const full = x !== null && u >= x; return <div key={l} className="flex justify-between"><dt className="text-muted">{l}</dt><dd className={`num ${full ? "font-semibold text-warn" : "font-medium"}`}>{u.toLocaleString("en")} of {lim(x)}{full && " · limit reached"}</dd></div>; })}</dl></Panel>
-        <div className="xl:col-span-2"><TableWrap label="Compare plans"><thead><tr><Th>Plan</Th><Th num>Per month</Th><Th num>Branches</Th><Th num>Users</Th><Th num>Storage MB</Th><Th>Includes</Th><Th><span className="sr-only">Action</span></Th></tr></thead>
-          <tbody>{d.plans.map((p) => <tr key={p.plan_id} className={p.plan_id === to ? "bg-brand-soft" : ""}><Td><span className="font-medium">{p.name}</span> {p.plan_id === cur.plan_id && <Status tone="info">Current</Status>}</Td><Td num>{m(p.monthly_price_minor, p.currency)}</Td><Td num>{lim(p.max_branches)}</Td><Td num>{lim(p.max_users)}</Td><Td num>{lim(p.storage_mb)}</Td><Td className="text-xs text-muted">{p.modules.join(", ")}</Td><Td>{p.plan_id !== cur.plan_id && canConfig && <Link className="text-sm font-medium text-brand" href={`/billing?to=${p.plan_id}`}>Review change</Link>}</Td></tr>)}</tbody></TableWrap></div>
+        <Panel title={tr("Your plan")}><p className="text-lg font-semibold">{cur.name} <Status tone={trial ? "info" : d.sub?.status === "active" ? "ok" : "warn"}>{trial ? tr("Trial") : d.sub ? d.sub.status.replace("_", " ").replace(/^./, (c) => c.toUpperCase()) : ""}</Status></p>
+          <p className="text-sm text-muted">{tr("{0} per month · v{1}", m(cur.monthly_price_minor, cur.currency), cur.version)}</p>
+          <p className="mt-1 text-sm">{trial ? tr("Trial ends {0}.", fmtDate(d.sub?.current_period_end)) : tr("Renews {0}.", fmtDate(d.sub?.current_period_end))}</p>
+          {d.sub?.pending_plan_id && d.sub.pending_plan_id !== cur.plan_id && <div className="mt-1 text-sm"><Status tone="info">{tr("Scheduled")}</Status> {tr("Moving to {0} at renewal.", d.plans.find((p) => p.plan_id === d.sub!.pending_plan_id)?.name)}{canConfig && <form action={cancelPendingChange} className="mt-0.5"><SubmitButton variant="secondary" pending="…">{tr("Keep current plan")}</SubmitButton></form>}</div>}
+          <dl className="mt-2 space-y-1 border-t border-line pt-2 text-sm">{([[tr("Branches"), d.usage.branches, cur.max_branches], [tr("Users"), d.usage.users, cur.max_users], [tr("Storage (MB)"), d.usage.storageMb, cur.storage_mb]] as const).map(([l, u, x]) => {
+            const full = x !== null && u >= x; return <div key={l} className="flex justify-between"><dt className="text-muted">{l}</dt><dd className={`num ${full ? "font-semibold text-warn" : "font-medium"}`}>{tr("{0} of {1}{2}", u.toLocaleString("en"), lim(x), full && tr(" · limit reached"))}</dd></div>; })}</dl></Panel>
+        <div className="xl:col-span-2"><TableWrap label={tr("Compare plans")}><thead><tr><Th>{tr("Plan")}</Th><Th num>{tr("Per month")}</Th><Th num>{tr("Branches")}</Th><Th num>{tr("Users")}</Th><Th num>{tr("Storage MB")}</Th><Th>{tr("Includes")}</Th><Th><span className="sr-only">{tr("Action")}</span></Th></tr></thead>
+          <tbody>{d.plans.map((p) => <tr key={p.plan_id} className={p.plan_id === to ? "bg-brand-soft" : ""}><Td><span className="font-medium">{p.name}</span> {p.plan_id === cur.plan_id && <Status tone="info">{tr("Current")}</Status>}</Td><Td num>{m(p.monthly_price_minor, p.currency)}</Td><Td num>{lim(p.max_branches)}</Td><Td num>{lim(p.max_users)}</Td><Td num>{lim(p.storage_mb)}</Td><Td className="text-xs text-muted">{p.modules.join(", ")}</Td><Td>{p.plan_id !== cur.plan_id && canConfig && <Link className="text-sm font-medium text-brand" href={`/billing?to=${p.plan_id}`}>{tr("Review change")}</Link>}</Td></tr>)}</tbody></TableWrap></div>
       </div>
       {target && ev && (
-        <section aria-labelledby="chg" className="mt-3 max-w-form space-y-2"><h2 id="chg" className="text-lg font-semibold">Change to {target.name}</h2>
-          {ev.messages.length === 0 ? <Alert tone="ok" title="Everything fits">You're within every limit of {target.name} and keep all your modules.</Alert> : <Alert tone="warn" title="Check what changes before you confirm"><ul className="list-disc space-y-0.5 pl-3">{ev.messages.map((x) => <li key={x}>{x}</li>)}</ul></Alert>}
-          <Panel title="Billing effect"><p className="text-sm">{trial ? `Applies now. You'll be invoiced ${m(target.monthly_price_minor, target.currency)} when your trial ends on ${fmtDate(d.sub?.current_period_end)}.` : `New price ${m(target.monthly_price_minor, target.currency)} per month from ${fmtDate(d.sub?.current_period_end)}. Invoices already issued keep their amounts. ${Number(target.monthly_price_minor) < Number(cur.monthly_price_minor) ? "No refund is issued for the current period." : ""}`}</p></Panel>
-          <div className="flex flex-wrap gap-1"><form action={changePlan}><input type="hidden" name="to" value={target.plan_id} /><SubmitButton pending="Confirming…">{ev.requiresChoice ? "Confirm and choose what stays active" : "Confirm change"}</SubmitButton></form><ButtonLink href="/billing">Keep {cur.name}</ButtonLink></div></section>)}
-      <h2 className="mb-1 mt-4 text-sm font-semibold text-muted">Invoices</h2>
-      {d.invoices.length === 0 ? <p className="text-sm text-muted">No invoices yet. Your first one is issued when the trial ends.</p> : (
-        <TableWrap label="Invoices"><thead><tr><Th>Invoice</Th><Th>Period</Th><Th>Due</Th><Th num>Amount</Th><Th>Status</Th><Th><span className="sr-only">Pay</span></Th></tr></thead>
-          <tbody>{d.invoices.map((i) => <tr key={i.id}><Td className="font-medium">{i.number}</Td><Td>{fmtDate(i.period_start)} – {fmtDate(i.period_end)}</Td><Td>{fmtDate(i.due_at)}</Td><Td num>{m(i.amount_minor, i.currency)}</Td><Td><Status tone={INV_TONE[i.status] ?? "neutral"}>{i.status[0]!.toUpperCase() + i.status.slice(1)}</Status>{i.paid_at && <span className="block text-xs text-muted">Paid {fmtDate(i.paid_at)}</span>}</Td><Td>{i.status === "open" && canConfig && cardPayments() && <form action={payInvoice}><input type="hidden" name="id" value={i.id} /><SubmitButton pending="Opening checkout…">Pay by card</SubmitButton></form>}</Td></tr>)}</tbody></TableWrap>)}
+        <section aria-labelledby="chg" className="mt-3 max-w-form space-y-2"><h2 id="chg" className="text-lg font-semibold">{tr("Change to {0}", target.name)}</h2>
+          {ev.messages.length === 0 ? <Alert tone="ok" title={tr("Everything fits")}>{tr("You're within every limit of {0} and keep all your modules.", target.name)}</Alert> : <Alert tone="warn" title={tr("Check what changes before you confirm")}><ul className="list-disc space-y-0.5 pl-3">{ev.messages.map((x) => <li key={x}>{x}</li>)}</ul></Alert>}
+          <Panel title={tr("Billing effect")}><p className="text-sm">{trial ? tr("Applies now. You'll be invoiced {0} when your trial ends on {1}.", m(target.monthly_price_minor, target.currency), fmtDate(d.sub?.current_period_end)) : tr("New price {0} per month from {1}. Invoices already issued keep their amounts. {2}", m(target.monthly_price_minor, target.currency), fmtDate(d.sub?.current_period_end), Number(target.monthly_price_minor) < Number(cur.monthly_price_minor) ? tr("No refund is issued for the current period.") : "")}</p></Panel>
+          <div className="flex flex-wrap gap-1"><form action={changePlan}><input type="hidden" name="to" value={target.plan_id} /><SubmitButton pending={tr("Confirming…")}>{ev.requiresChoice ? tr("Confirm and choose what stays active") : tr("Confirm change")}</SubmitButton></form><ButtonLink href="/billing">{tr("Keep {0}", cur.name)}</ButtonLink></div></section>)}
+      <h2 className="mb-1 mt-4 text-sm font-semibold text-muted">{tr("Invoices")}</h2>
+      {d.invoices.length === 0 ? <p className="text-sm text-muted">{tr("No invoices yet. Your first one is issued when the trial ends.")}</p> : (
+        <TableWrap label={tr("Invoices")}><thead><tr><Th>{tr("Invoice")}</Th><Th>{tr("Period")}</Th><Th>{tr("Due")}</Th><Th num>{tr("Amount")}</Th><Th>{tr("Status")}</Th><Th><span className="sr-only">{tr("Pay")}</span></Th></tr></thead>
+          <tbody>{d.invoices.map((i) => <tr key={i.id}><Td className="font-medium">{i.number}</Td><Td>{fmtDate(i.period_start)} – {fmtDate(i.period_end)}</Td><Td>{fmtDate(i.due_at)}</Td><Td num>{m(i.amount_minor, i.currency)}</Td><Td><Status tone={INV_TONE[i.status] ?? "neutral"}>{i.status[0]!.toUpperCase() + i.status.slice(1)}</Status>{i.paid_at && <span className="block text-xs text-muted">{tr("Paid {0}", fmtDate(i.paid_at))}</span>}</Td><Td>{i.status === "open" && canConfig && cardPayments() && <form action={payInvoice}><input type="hidden" name="id" value={i.id} /><SubmitButton pending={tr("Opening checkout…")}>{tr("Pay by card")}</SubmitButton></form>}</Td></tr>)}</tbody></TableWrap>)}
       {canConfig && (
         <div className="mt-4 grid gap-3 lg:grid-cols-2">
-          <Panel title="Export your data"><p className="mb-1 text-sm text-muted">Download everything in your workspace as one JSON file. Available any time, including after a suspension or during closure.</p><ButtonLink href="/api/export/company">Download company data (JSON)</ButtonLink></Panel>
-          <FormCard title="Close this company"><p className="text-sm text-muted">Closing makes the workspace read-only for everyone except billing and export. Download your data first. After the retention period your data is deleted.</p>
-            <form action={closeCompany} className="space-y-2"><Field label={`Type “${ctx.company.name}” to confirm`} name="confirm" autoComplete="off" /><SubmitButton variant="danger" pending="Closing…">Start closure</SubmitButton></form></FormCard>
+          <Panel title={tr("Export your data")}><p className="mb-1 text-sm text-muted">{tr("Download everything in your workspace as one JSON file. Available any time, including after a suspension or during closure.")}</p><ButtonLink href="/api/export/company">{tr("Download company data (JSON)")}</ButtonLink></Panel>
+          <FormCard title={tr("Close this company")}><p className="text-sm text-muted">{tr("Closing makes the workspace read-only for everyone except billing and export. Download your data first. After the retention period your data is deleted.")}</p>
+            <form action={closeCompany} className="space-y-2"><Field label={tr("Type “{0}” to confirm", ctx.company.name)} name="confirm" autoComplete="off" /><SubmitButton variant="danger" pending={tr("Closing…")}>{tr("Start closure")}</SubmitButton></form></FormCard>
         </div>)}
     </>
   );

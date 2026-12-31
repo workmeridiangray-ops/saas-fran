@@ -1,7 +1,11 @@
+import { currentLocale } from "@/lib/locale";
+
+/** Dates are written the reader's way: 31 Dec 2026, or 31 dic 2026. */
+export const dateLocale = () => (currentLocale() === "es" ? "es" : "en-GB");
 export const fmtDate = (v: string | Date | null | undefined, tz?: string) =>
-  v ? new Date(v).toLocaleDateString("en-GB", { dateStyle: "medium", ...(tz ? { timeZone: tz } : {}) }) : "—";
+  v ? new Date(v).toLocaleDateString(dateLocale(), { dateStyle: "medium", ...(tz ? { timeZone: tz } : {}) }) : "—";
 export const fmtDateTime = (v: string | Date | null | undefined, tz?: string) =>
-  v ? new Date(v).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", ...(tz ? { timeZone: tz } : {}) }) : "—";
+  v ? new Date(v).toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short", ...(tz ? { timeZone: tz } : {}) }) : "—";
 export const titleCase = (s: string) => s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 /** <input type="datetime-local"> value interpreted in a given zone -> ISO instant. */
 export function zonedToIso(local: string, tz: string): string {

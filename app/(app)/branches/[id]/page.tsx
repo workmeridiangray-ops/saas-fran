@@ -1,3 +1,4 @@
+import { loadLocale, tr } from "@/lib/t";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asUser } from "@/lib/db";
@@ -17,7 +18,8 @@ import { isVisible, showValue, type CustomValues } from "@/lib/rules/studio";
 const TONE: Record<BranchStatus, Tone> = { planned: "neutral", opening: "info", active: "ok", suspended: "warn", closing: "warn", closed: "neutral" };
 
 export default async function BranchPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
-  const ctx = await requireCtx(); const denied = guard(ctx, "branches", { what: "branches" }); if (denied) return denied;
+  await loadLocale();
+  const ctx = await requireCtx(); const denied = guard(ctx, "branches", { what: tr("branches") }); if (denied) return denied;
   const { id } = await params; const { ok, err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
@@ -41,37 +43,37 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
   const moves = nextBranchStates(b.status).filter((s) => s !== "closed");
   return (
     <>
-      <nav aria-label="Breadcrumb" className="mb-1 text-sm text-muted"><Link href="/branches" className="text-brand">Branches</Link> / {b.name}</nav>
-      <PageHeader title={b.name} description={`${b.code} · ${b.ownership === "franchise" ? `Franchise${b.partner ? `: ${b.partner}` : ""}` : "Company-owned"} · ${b.timezone}`}
-        actions={<>{b.status !== "closed" && ctx.has("archive", "branches") && <ButtonLink href={`/branches/${b.id}/close`} variant="danger">{b.status === "closing" ? "Continue closure" : "Review and close"}</ButtonLink>}</>} />
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/branches" className="text-brand">{tr("Branches")}</Link> / {b.name}</nav>
+      <PageHeader title={b.name} description={`${b.code} · ${b.ownership === "franchise" ? tr("Franchise{0}", b.partner ? `: ${b.partner}` : "") : tr("Company-owned")} · ${b.timezone}`}
+        actions={<>{b.status !== "closed" && ctx.has("archive", "branches") && <ButtonLink href={`/branches/${b.id}/close`} variant="danger">{b.status === "closing" ? tr("Continue closure") : tr("Review and close")}</ButtonLink>}</>} />
       <Flash ok={ok} err={err} />
-      <div className="mb-3 flex flex-wrap items-center gap-2"><Status tone={TONE[b.status]}>{BRANCH_LABEL[b.status]}</Status><span className="text-sm text-muted">{d.tasks} open task{d.tasks === 1 ? "" : "s"}</span>
+      <div className="mb-3 flex flex-wrap items-center gap-2"><Status tone={TONE[b.status]}>{tr(BRANCH_LABEL[b.status])}</Status><span className="text-sm text-muted">{tr("{0} open task{1}", d.tasks, d.tasks === 1 ? "" : "s")}</span>
         {canEdit && moves.map((to) => (
           <form key={to} action={moveBranch}><input type="hidden" name="id" value={b.id} /><input type="hidden" name="to" value={to} /><SubmitButton variant="secondary" pending="…">{{ opening: "Mark opening", active: b.status === "closing" ? "Cancel closure" : b.status === "suspended" ? "Reactivate" : "Mark active", suspended: "Suspend", closing: "Start closure", planned: "Mark planned", closed: "Close" }[to]}</SubmitButton></form>
         ))}
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
         {canEdit ? (
-          <FormCard title="Details">
+          <FormCard title={tr("Details")}>
             <form action={updateBranch} className="space-y-2">
               <input type="hidden" name="id" value={b.id} />
-              <Field label="Branch name" name="name" defaultValue={b.name} required />
+              <Field label={tr("Branch name")} name="name" defaultValue={b.name} required />
               <div className="grid gap-2 sm:grid-cols-2">
-                <Select label="Brand" name="brand_id" options={pick(d.brands)} placeholder="None" defaultValue={b.brand_id ?? ""} />
-                <Select label="Region" name="region_id" options={pick(d.regions)} placeholder="None" defaultValue={b.region_id ?? ""} hint="Changing it keeps the branch's history." />
-                <Select label="Legal entity" name="legal_entity_id" options={pick(d.entities)} placeholder="None" defaultValue={b.legal_entity_id ?? ""} />
-                <Field label="Time zone" name="timezone" defaultValue={b.timezone} />
+                <Select label={tr("Brand")} name="brand_id" options={pick(d.brands)} placeholder={tr("None")} defaultValue={b.brand_id ?? ""} />
+                <Select label={tr("Region")} name="region_id" options={pick(d.regions)} placeholder={tr("None")} defaultValue={b.region_id ?? ""} hint={tr("Changing it keeps the branch's history.")} />
+                <Select label={tr("Legal entity")} name="legal_entity_id" options={pick(d.entities)} placeholder={tr("None")} defaultValue={b.legal_entity_id ?? ""} />
+                <Field label={tr("Time zone")} name="timezone" defaultValue={b.timezone} />
               </div>
-              <Field label="Address" name="address" defaultValue={b.address.line1 ?? ""} /><Field label="Phone" name="phone" type="tel" defaultValue={b.address.phone ?? ""} />
+              <Field label={tr("Address")} name="address" defaultValue={b.address.line1 ?? ""} /><Field label={tr("Phone")} name="phone" type="tel" defaultValue={b.address.phone ?? ""} />
               <CustomFields defs={d.defs} values={b.custom} />
-              <SubmitButton>Save changes</SubmitButton>
+              <SubmitButton>{tr("Save changes")}</SubmitButton>
             </form>
           </FormCard>
-        ) : <Panel title="Details"><p className="text-sm">{b.address.line1 || "No address"}<br />{b.address.phone}</p>{d.defs.filter((f) => isVisible(f, (k) => String(b.custom[k] ?? ""))).map((f) => <p key={f.key} className="mt-1 text-sm"><span className="text-muted">{f.label}: </span>{showValue(f, b.custom[f.key])}</p>)}</Panel>}
-        <Panel title="History">
-          <TableWrap label="Branch history"><thead><tr><Th>When</Th><Th>Status</Th><Th>Region</Th><Th>Brand</Th></tr></thead>
-            <tbody>{d.history.map((h, i) => <tr key={i}><Td>{fmtDateTime(h.valid_from, ctx.company.timezone)}</Td><Td>{BRANCH_LABEL[h.status as BranchStatus] ?? h.status}</Td><Td>{h.region ?? "—"}</Td><Td>{h.brand ?? "—"}</Td></tr>)}</tbody></TableWrap>
-          <p className="mt-1 text-xs text-muted">Reports use the placement that applied at the time, so moving a branch doesn't rewrite the past.</p>
+        ) : <Panel title={tr("Details")}><p className="text-sm">{b.address.line1 || tr("No address")}<br />{b.address.phone}</p>{d.defs.filter((f) => isVisible(f, (k) => String(b.custom[k] ?? ""))).map((f) => <p key={f.key} className="mt-1 text-sm"><span className="text-muted">{f.label}: </span>{showValue(f, b.custom[f.key])}</p>)}</Panel>}
+        <Panel title={tr("History")}>
+          <TableWrap label={tr("Branch history")}><thead><tr><Th>{tr("When")}</Th><Th>{tr("Status")}</Th><Th>{tr("Region")}</Th><Th>{tr("Brand")}</Th></tr></thead>
+            <tbody>{d.history.map((h, i) => <tr key={i}><Td>{fmtDateTime(h.valid_from, ctx.company.timezone)}</Td><Td>{tr(BRANCH_LABEL[h.status as BranchStatus]) ?? h.status}</Td><Td>{h.region ?? "—"}</Td><Td>{h.brand ?? "—"}</Td></tr>)}</tbody></TableWrap>
+          <p className="mt-1 text-xs text-muted">{tr("Reports use the placement that applied at the time, so moving a branch doesn't rewrite the past.")}</p>
         </Panel>
       </div>
     </>
