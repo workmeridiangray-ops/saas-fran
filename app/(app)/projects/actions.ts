@@ -2,6 +2,7 @@
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
+import { getLocale, trIn } from "@/lib/t";
 import { templateFor } from "@/lib/templates/opening";
 import { parseMinor } from "@/lib/rules/money";
 
@@ -13,9 +14,10 @@ export async function createProject(f: FormData) {
   return run("/projects/new", "/projects", "Project created from the template.", async () => {
     const name = str(f, "name"); if (name.length < 3) fail("Name the project.");
     let budget = 0; if (str(f, "budget")) { const b = parseMinor(str(f, "budget")); if (!b.ok) fail(`Budget: ${b.error}`); else budget = b.value; }
+    const locale = await getLocale();   // the items become the company's own text, so they are written in its language
     const id = await asUser(ctx.user.id, async (db) => {
       const pid = (await db.one<{ id: string }>("insert into projects(company_id, branch_id, name, industry, target_launch, budget_minor, owner_id) values ($1,$2,$3,$4,$5,$6,$7) returning id", [ctx.companyId, branch, name, industry, date(str(f, "target")), budget, ctx.user.id]))!.id;
-      for (const it of templateFor(industry).items) await db.q("insert into project_items(company_id, project_id, category, title, required, requires_evidence) values ($1,$2,$3,$4,$5,$6)", [ctx.companyId, pid, it.category, it.title, it.required, !!it.evidence]);
+      for (const it of templateFor(industry).items) await db.q("insert into project_items(company_id, project_id, category, title, required, requires_evidence) values ($1,$2,$3,$4,$5,$6)", [ctx.companyId, pid, it.category, trIn(locale, it.title), it.required, !!it.evidence]);
       if (branch) await db.q("update branches set status = 'opening' where id = $1 and status = 'planned'", [branch]);
       return pid;
     });

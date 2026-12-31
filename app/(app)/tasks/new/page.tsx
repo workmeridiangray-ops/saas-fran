@@ -1,3 +1,4 @@
+import { titleCase } from "@/lib/format";
 import { loadLocale, pageTitle, tr } from "@/lib/t";
 import Link from "next/link";
 import { asUser } from "@/lib/db";
@@ -31,7 +32,7 @@ export default async function NewTask({ searchParams }: { searchParams: Promise<
             <Select label={tr("Branch")} name="branch_id" placeholder={tr("Company-wide")} options={o.branches.map((b) => ({ value: b.id, label: b.name }))} />
             <Select label={tr("Assign to")} name="assignee_id" placeholder={tr("Unassigned")} options={o.people.map((p) => ({ value: p.user_id, label: p.name }))} />
             <Field label={tr("Due")} name="due" type="datetime-local" hint={tr("In the branch's time zone.")} />
-            <Select label={tr("Priority")} name="priority" defaultValue="normal" options={["low", "normal", "high", "urgent"].map((v) => ({ value: v, label: v[0]!.toUpperCase() + v.slice(1) }))} />
+            <Select label={tr("Priority")} name="priority" defaultValue="normal" options={["low", "normal", "high", "urgent"].map((v) => ({ value: v, label: tr(titleCase(v)) }))} />
           </div>
           <label className="flex min-h-touch items-center gap-1 text-sm"><input type="checkbox" name="requires_evidence" /> {tr("Require proof of completion")}</label>
           <CustomFields defs={o.defs} />

@@ -16,11 +16,14 @@ function texts(n: ts.Node): string[] {
   if (ts.isBinaryExpression(n)) return [...texts(n.left), ...texts(n.right)];
   return ts.isParenthesizedExpression(n) ? texts(n.expression) : [];
 }
-const screen = new Set<string>(), browser = new Set<string>(), message = new Set<string>();
+const screen = new Set<string>(), browser = new Set<string>(), message = new Set<string>(), early: string[] = [];
 for (const f of files) {
   const src = ts.createSourceFile(f, readFileSync(f, "utf8"), ts.ScriptTarget.Latest, true, f.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS), inBrowser = /^["']use client["']/.test(src.text);
+  const says = /actions\.ts$|sso\/callback|^lib\/(rules|data|billing|auth|files|inspections)/.test(f);   // whole sentences here are shown to people, however they are passed on
   const visit = (n: ts.Node) => {
+    if (says && (ts.isStringLiteral(n) || ts.isTemplateExpression(n) || ts.isNoSubstitutionTemplateLiteral(n)) && !/sendMail\(/.test(n.parent.parent?.parent?.getText().slice(0, 20) ?? "")) texts(n).filter((s) => /^[A-Z“{].*[a-z]{2}.* .*[.!]$|^[A-Z][a-z]+\.$/.test(s) && !/select |update |insert |throw/.test(s)).forEach((s) => message.add(s));
     if (ts.isCallExpression(n)) { const c = n.expression.getText(), a = n.arguments;
+      if (c === "tr") { let p: ts.Node | undefined = n; while (p && !ts.isFunctionLike(p)) p = p.parent; if (!p) early.push(`${f}: ${n.getText().slice(0, 60)}`); }
       if ((c === "tr" || c === "pageTitle") && a[0]) texts(a[0]).forEach((s) => screen.add(s));
       if (c === "t" && inBrowser && a[0]) texts(a[0]).forEach((s) => browser.add(s));
       if (c === "fail" && a[0]) texts(a[0]).forEach((s) => message.add(s));
@@ -36,6 +39,7 @@ describe("Spanish covers the app", () => {
   it("has every phrase on a server-rendered screen, page title and email", () => { expect(screen.size).toBeGreaterThan(1500); expect(missing(screen, ES)).toEqual([]); });
   it("has every phrase in components that run in the browser", () => { expect(browser.size).toBeGreaterThan(50); expect(missing(browser, ES_CLIENT)).toEqual([]); });
   it("has every action result and every refusal, from the code and the database", () => { expect(message.size).toBeGreaterThan(600); expect(missing(message, ES_MESSAGES, ES)).toEqual([]); });
+  it("is never asked for before the reader's language is known (no tr() at the top of a file)", () => { expect(early).toEqual([]); });
   it("uses only gaps the English has, and is never blank", () => {
     const gaps = (s: string): string[] => s.match(/\{\d+\}/g) ?? [];
     for (const d of [ES, ES_CLIENT, ES_MESSAGES]) for (const [k, v] of Object.entries(d)) { expect(v.trim(), k).not.toBe(""); expect(gaps(v).filter((g) => !gaps(k).includes(g)), k).toEqual([]); }

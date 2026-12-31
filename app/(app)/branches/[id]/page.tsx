@@ -49,7 +49,7 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
       <Flash ok={ok} err={err} />
       <div className="mb-3 flex flex-wrap items-center gap-2"><Status tone={TONE[b.status]}>{tr(BRANCH_LABEL[b.status])}</Status><span className="text-sm text-muted">{tr("{0} open task{1}", d.tasks, d.tasks === 1 ? "" : "s")}</span>
         {canEdit && moves.map((to) => (
-          <form key={to} action={moveBranch}><input type="hidden" name="id" value={b.id} /><input type="hidden" name="to" value={to} /><SubmitButton variant="secondary" pending="…">{{ opening: "Mark opening", active: b.status === "closing" ? "Cancel closure" : b.status === "suspended" ? "Reactivate" : "Mark active", suspended: "Suspend", closing: "Start closure", planned: "Mark planned", closed: "Close" }[to]}</SubmitButton></form>
+          <form key={to} action={moveBranch}><input type="hidden" name="id" value={b.id} /><input type="hidden" name="to" value={to} /><SubmitButton variant="secondary" pending="…">{tr({ opening: "Mark opening", active: b.status === "closing" ? "Cancel closure" : b.status === "suspended" ? "Reactivate" : "Mark active", suspended: "Suspend", closing: "Start closure", planned: "Mark planned", closed: "Close" }[to])}</SubmitButton></form>
         ))}
       </div>
       <div className="grid gap-3 lg:grid-cols-2">

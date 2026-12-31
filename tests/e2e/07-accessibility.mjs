@@ -36,7 +36,7 @@ await step("touch targets are at least 44px on the main actions", async () => {
 await step("keyboard: skip link works and focus is visible", async () => {
   await page.setViewportSize({ width: 1280, height: 900 }); await page.goto(BASE + "/branches"); await page.keyboard.press("Tab");
   expect(await page.evaluate(() => document.activeElement?.textContent?.includes("Skip to content")), "first tab stop isn't the skip link");
-  await page.keyboard.press("Enter"); expect(await page.evaluate(() => location.hash === "#main"), "skip link did nothing");
+  await page.keyboard.press("Enter"); await page.waitForFunction(() => location.hash === "#main", null, { timeout: 5000 }).catch(() => { throw new Error("skip link did nothing"); });
   await page.keyboard.press("Tab"); const outline = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle); expect(outline !== "none", "no visible focus ring");
 });
 await step("reduced motion is respected", async () => {

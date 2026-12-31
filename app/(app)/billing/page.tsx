@@ -1,4 +1,4 @@
-import { loadLocale, pageTitle, tr } from "@/lib/t";
+import { loadLocale, pageTitle, tr, trMessage } from "@/lib/t";
 import Link from "next/link";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
@@ -11,7 +11,7 @@ import { Flash } from "@/components/ui/flash";
 import { Alert, ButtonLink, PageHeader, Panel, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
 import { evaluatePlanChange, type PlanDef } from "@/lib/rules/plan-limits";
 import { formatMinor } from "@/lib/rules/money";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, titleCase } from "@/lib/format";
 
 export const generateMetadata = pageTitle("Plan & billing");
 interface PV { plan_id: string; name: string; version: number; monthly_price_minor: string; currency: string; max_branches: number | null; max_users: number | null; storage_mb: number | null; modules: string[] }
@@ -56,7 +56,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         ? <Alert tone="ok" title={tr("Payment received")}>{tr("Invoice {0} is paid. Thank you.", paid)}</Alert>
         : <Alert tone="info" title={tr("Confirming your payment")}>{tr("Your card provider is confirming the payment for {0}. This usually takes a few seconds; refresh to check.", paid)}</Alert>}</div>}
       {cancelled && <div className="mb-2 max-w-prose"><Alert tone="info" title={tr("Payment cancelled")}>{tr("Nothing was charged. The invoice is still open.")}</Alert></div>}
-      {openInv.length > 0 && <div className="mb-2 max-w-prose"><Alert tone="warn" title={tr("{0} unpaid invoice{1}", openInv.length, openInv.length > 1 ? "s" : "")}>{cardPayments() ? tr("Pay by card below, or by bank transfer. ") : ""}{instructions(openInv[0]!)}</Alert></div>}
+      {openInv.length > 0 && <div className="mb-2 max-w-prose"><Alert tone="warn" title={tr("{0} unpaid invoice{1}", openInv.length, openInv.length > 1 ? "s" : "")}>{cardPayments() ? tr("Pay by card below, or by bank transfer. ") : ""}{trMessage(instructions(openInv[0]!))}</Alert></div>}
       <div className="grid gap-3 xl:grid-cols-3">
         <Panel title={tr("Your plan")}><p className="text-lg font-semibold">{cur.name} <Status tone={trial ? "info" : d.sub?.status === "active" ? "ok" : "warn"}>{trial ? tr("Trial") : d.sub ? d.sub.status.replace("_", " ").replace(/^./, (c) => c.toUpperCase()) : ""}</Status></p>
           <p className="text-sm text-muted">{tr("{0} per month · v{1}", m(cur.monthly_price_minor, cur.currency), cur.version)}</p>
@@ -75,7 +75,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <h2 className="mb-1 mt-4 text-sm font-semibold text-muted">{tr("Invoices")}</h2>
       {d.invoices.length === 0 ? <p className="text-sm text-muted">{tr("No invoices yet. Your first one is issued when the trial ends.")}</p> : (
         <TableWrap label={tr("Invoices")}><thead><tr><Th>{tr("Invoice")}</Th><Th>{tr("Period")}</Th><Th>{tr("Due")}</Th><Th num>{tr("Amount")}</Th><Th>{tr("Status")}</Th><Th><span className="sr-only">{tr("Pay")}</span></Th></tr></thead>
-          <tbody>{d.invoices.map((i) => <tr key={i.id}><Td className="font-medium">{i.number}</Td><Td>{fmtDate(i.period_start)} – {fmtDate(i.period_end)}</Td><Td>{fmtDate(i.due_at)}</Td><Td num>{m(i.amount_minor, i.currency)}</Td><Td><Status tone={INV_TONE[i.status] ?? "neutral"}>{i.status[0]!.toUpperCase() + i.status.slice(1)}</Status>{i.paid_at && <span className="block text-xs text-muted">{tr("Paid {0}", fmtDate(i.paid_at))}</span>}</Td><Td>{i.status === "open" && canConfig && cardPayments() && <form action={payInvoice}><input type="hidden" name="id" value={i.id} /><SubmitButton pending={tr("Opening checkout…")}>{tr("Pay by card")}</SubmitButton></form>}</Td></tr>)}</tbody></TableWrap>)}
+          <tbody>{d.invoices.map((i) => <tr key={i.id}><Td className="font-medium">{i.number}</Td><Td>{fmtDate(i.period_start)} – {fmtDate(i.period_end)}</Td><Td>{fmtDate(i.due_at)}</Td><Td num>{m(i.amount_minor, i.currency)}</Td><Td><Status tone={INV_TONE[i.status] ?? "neutral"}>{tr(titleCase(i.status))}</Status>{i.paid_at && <span className="block text-xs text-muted">{tr("Paid {0}", fmtDate(i.paid_at))}</span>}</Td><Td>{i.status === "open" && canConfig && cardPayments() && <form action={payInvoice}><input type="hidden" name="id" value={i.id} /><SubmitButton pending={tr("Opening checkout…")}>{tr("Pay by card")}</SubmitButton></form>}</Td></tr>)}</tbody></TableWrap>)}
       {canConfig && (
         <div className="mt-4 grid gap-3 lg:grid-cols-2">
           <Panel title={tr("Export your data")}><p className="mb-1 text-sm text-muted">{tr("Download everything in your workspace as one JSON file. Available any time, including after a suspension or during closure.")}</p><ButtonLink href="/api/export/company">{tr("Download company data (JSON)")}</ButtonLink></Panel>

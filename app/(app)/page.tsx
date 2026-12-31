@@ -101,9 +101,9 @@ export default async function CommandCentre({ searchParams }: { searchParams: Pr
       </div>
       <h2 className="mb-1 mt-4 text-sm font-semibold text-muted">{tr("Network health")}</h2>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label={tr("Active branches")} value={`${active} of ${d.branches.length}`} href="/branches?status=active" note={d.branches.length ? tr("Open the branch list") : tr("Add your first branch")} />
+        <Metric label={tr("Active branches")} value={tr("{0} of {1}", active, d.branches.length)} href="/branches?status=active" note={d.branches.length ? tr("Open the branch list") : tr("Add your first branch")} />
         <Metric label={tr("Open tasks")} value={String(d.openTasks)} href="/tasks" note={d.overdueTasks ? tr("{0} overdue", d.overdueTasks) : tr("None overdue")} tone={d.overdueTasks ? "danger" : "neutral"} />
-        {ctx.modules.includes("inspections") && <Metric label={tr("Avg inspection score, 30 days")} value={d.avgScore === null ? "No data" : `${d.avgScore}%`} href="/inspections" note={tr("Weighted; a critical failure caps at 70%")} tone={d.avgScore !== null && Number(d.avgScore) < 85 ? "warn" : "neutral"} />}
+        {ctx.modules.includes("inspections") && <Metric label={tr("Avg inspection score, 30 days")} value={d.avgScore === null ? tr("No data") : `${d.avgScore}%`} href="/inspections" note={tr("Weighted; a critical failure caps at 70%")} tone={d.avgScore !== null && Number(d.avgScore) < 85 ? "warn" : "neutral"} />}
         {ctx.modules.includes("inspections") && <Metric label={tr("Open corrective actions")} value={String(d.openActions)} href="/inspections?tab=actions" note={d.overdueActions ? tr("{0} overdue", d.overdueActions) : tr("None overdue")} tone={d.overdueActions ? "danger" : "neutral"} />}
         <Metric label={tr("Awaiting approval")} value={formatMinor(d.pendingTotal, ctx.company.currency)} href="/approvals" note={tr("{0} request{1} for you", d.pending.length, d.pending.length === 1 ? "" : "s")} />
       </div>

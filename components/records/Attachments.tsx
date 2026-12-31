@@ -8,7 +8,7 @@ import { Panel } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
 
 /** Files attached to a record. Visibility is enforced by the database through the parent record's access. */
-export async function Attachments({ ctx, table, id, back, canUpload = true, title = "Evidence and files" }: { ctx: Ctx; table: string; id: string; back: string; canUpload?: boolean; title?: string }) {
+export async function Attachments({ ctx, table, id, back, canUpload = true, title = tr("Evidence and files") }: { ctx: Ctx; table: string; id: string; back: string; canUpload?: boolean; title?: string }) {
   const files = await asUser(ctx.user.id, (db) => db.q<{ id: string; filename: string; size_bytes: number; created_at: string; who: string | null }>(
     "select a.id, a.filename, a.size_bytes, a.created_at, coalesce(nullif(p.display_name,''), p.email) who from attachments a left join profiles p on p.id = a.uploaded_by where a.subject_table = $1 and a.subject_id = $2 order by a.created_at", [table, id]));
   return (

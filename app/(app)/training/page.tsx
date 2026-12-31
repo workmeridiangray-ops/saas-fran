@@ -5,7 +5,7 @@ import { requireCtx } from "@/lib/ctx";
 import { guard } from "@/lib/guard";
 import { Flash } from "@/components/ui/flash";
 import { ButtonLink, PageHeader, StateMessage, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, titleCase } from "@/lib/format";
 
 export const generateMetadata = pageTitle("Training");
 
@@ -27,7 +27,7 @@ export default async function Training({ searchParams }: { searchParams: Promise
       <h2 className="mb-1 text-sm font-semibold text-muted">{tr("My training")}</h2>
       {d.mine.length === 0 ? <p className="mb-3 text-sm text-muted">{tr("Nothing is assigned to you.")}</p> : (
         <div className="mb-3"><TableWrap label={tr("My training")}><thead><tr><Th>{tr("Course")}</Th><Th>{tr("Status")}</Th><Th num>{tr("Score")}</Th><Th>{tr("Valid until")}</Th><Th num>{tr("Attempts")}</Th></tr></thead>
-          <tbody>{d.mine.map((m) => <tr key={m.id}><Td><Link className="font-medium text-brand" href={`/training/${m.id}`}>{m.title}</Link></Td><Td><Status tone={tone(m.status, m.expires_at)}>{m.status === "passed" && m.expires_at && new Date(m.expires_at) < new Date() ? tr("Expired") : m.status === "assigned" ? tr("To do") : m.status[0]!.toUpperCase() + m.status.slice(1)}</Status></Td><Td num>{m.score ?? "—"}</Td><Td>{m.expires_at ? fmtDate(m.expires_at) : "—"}</Td><Td num>{tr("{0} of {1}", m.attempts, m.max_attempts)}</Td></tr>)}</tbody></TableWrap></div>)}
+          <tbody>{d.mine.map((m) => <tr key={m.id}><Td><Link className="font-medium text-brand" href={`/training/${m.id}`}>{m.title}</Link></Td><Td><Status tone={tone(m.status, m.expires_at)}>{m.status === "passed" && m.expires_at && new Date(m.expires_at) < new Date() ? tr("Expired") : m.status === "assigned" ? tr("To do") : tr(titleCase(m.status))}</Status></Td><Td num>{m.score ?? "—"}</Td><Td>{m.expires_at ? fmtDate(m.expires_at) : "—"}</Td><Td num>{tr("{0} of {1}", m.attempts, m.max_attempts)}</Td></tr>)}</tbody></TableWrap></div>)}
       {manage && <>
         <h2 className="mb-1 text-sm font-semibold text-muted">{tr("Courses")}</h2>
         {d.courses.length === 0 ? <StateMessage title={tr("No courses yet")} actions={<ButtonLink href="/training/new" variant="primary">{tr("Create a course")}</ButtonLink>}>{tr("Write a lesson and a short quiz, then assign it to staff.")}</StateMessage> : (

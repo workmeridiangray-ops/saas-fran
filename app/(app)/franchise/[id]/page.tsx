@@ -1,4 +1,4 @@
-import { loadLocale, tr } from "@/lib/t";
+import { loadLocale, tr, trMessage } from "@/lib/t";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asUser } from "@/lib/db";
@@ -31,7 +31,7 @@ export default async function ApplicantPage({ params, searchParams }: { params: 
   return (
     <>
       <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/franchise" className="text-brand">{tr("Franchise")}</Link> / {a.name}</nav>
-      <PageHeader title={a.name} description={[a.email, a.phone, `via ${a.source}`].filter(Boolean).join(" · ")} actions={<Status tone={a.stage === "approved" ? "ok" : a.stage === "rejected" ? "danger" : "info"}>{tr(STAGE_LABEL[a.stage])}</Status>} />
+      <PageHeader title={a.name} description={[a.email, a.phone, tr("via {0}", a.source)].filter(Boolean).join(" · ")} actions={<Status tone={a.stage === "approved" ? "ok" : a.stage === "rejected" ? "danger" : "info"}>{tr(STAGE_LABEL[a.stage])}</Status>} />
       <Flash ok={ok} err={err} />
       {a.stage === "approved" && <div className="mb-2 max-w-prose"><Alert tone="ok" title={tr("Approved: an approved partner, not yet active")}>{tr("They become an active partner when their agreement is signed and starts.")}{d.agreement && <> <Link className="font-medium underline" href={`/franchise/agreements/${d.agreement.id}`}>{tr("Open {0}", d.agreement.number)}</Link>.</>}</Alert></div>}
       {a.decision_reason && <div className="mb-2 max-w-prose"><Alert tone="warn" title={`${tr(STAGE_LABEL[a.stage])}`}>{a.decision_reason}</Alert></div>}
@@ -51,7 +51,7 @@ export default async function ApplicantPage({ params, searchParams }: { params: 
             {!closed && canEdit && <form action={addCheck} className="mt-2 flex flex-wrap items-end gap-1"><input type="hidden" name="id" value={id} /><Select label={tr("Type")} name="kind" options={[{ value: "qualification", label: tr("Qualification") }, { value: "document", label: tr("Document") }]} /><Field label={tr("What to verify")} name="label" required /><SubmitButton variant="secondary" pending={tr("Adding…")}>{tr("Add check")}</SubmitButton></form>}</Panel>
           <Attachments ctx={ctx} table="applicants" id={id} back={`/franchise/${id}`} title={tr("Documents and meeting notes")} canUpload={!closed} />
           {!closed && canApprove && (
-            <Panel title={tr("Decision")}>{blockers.length > 0 && <Alert tone="info" title={tr("Before this can be approved")}><ul className="list-disc pl-3">{blockers.map((b) => <li key={b}>{b}</li>)}</ul></Alert>}
+            <Panel title={tr("Decision")}>{blockers.length > 0 && <Alert tone="info" title={tr("Before this can be approved")}><ul className="list-disc pl-3">{blockers.map((b) => <li key={b}>{trMessage(b)}</li>)}</ul></Alert>}
               <form className="mt-2 space-y-1.5"><input type="hidden" name="id" value={id} /><TextArea label={tr("Reason (required to reject or withdraw)")} name="reason" rows={2} />
                 <div className="flex flex-wrap gap-1">{blockers.length === 0 && <button formAction={approveApplicant} className="inline-flex min-h-touch items-center rounded-md bg-brand px-3 text-sm font-medium text-white">{tr("Approve application")}</button>}<button formAction={rejectApplicant} className="inline-flex min-h-touch items-center rounded-md border border-danger px-3 text-sm font-medium text-danger">{tr("Reject")}</button><button formAction={withdrawApplicant} className="inline-flex min-h-touch items-center rounded-md border border-line-strong bg-surface px-3 text-sm font-medium">{tr("Applicant withdrew")}</button></div></form></Panel>)}
           {a.stage === "approved" && !d.agreement && canEdit && (

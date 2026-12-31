@@ -27,11 +27,11 @@ export default async function Roles({ searchParams }: { searchParams: Promise<{ 
       <PageHeader title={tr("Roles")} description={tr("A role is a bundle of permissions. Branch scope is set per person, not per role.")} />
       <Flash ok={ok} err={err} />
       <div className="mb-3 flex flex-wrap gap-1">
-        {roles.map((r) => <Link key={r.id} href={`/people/roles?role=${r.id}`} aria-current={r.id === role ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${r.id === role ? "border-brand bg-brand-soft" : "border-line bg-surface hover:bg-sunken"}`}>{r.name}</Link>)}
+        {roles.map((r) => <Link key={r.id} href={`/people/roles?role=${r.id}`} aria-current={r.id === role ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${r.id === role ? "border-brand bg-brand-soft" : "border-line bg-surface hover:bg-sunken"}`}>{tr(r.name)}</Link>)}
         <Link href="/people/roles" className="inline-flex min-h-touch items-center rounded-md border border-dashed border-line-strong px-2 text-sm font-medium text-brand">{tr("New role")}</Link>
       </div>
       {cur?.name === "Company owner" ? <p className="text-sm text-muted">{tr("The owner role has full access and can't be edited.")}</p> : canConfigure ? (
-        <FormCard title={cur ? tr("Edit “{0}”", cur.name) : tr("New role")} className="max-w-none">
+        <FormCard title={cur ? tr("Edit “{0}”", tr(cur.name)) : tr("New role")} className="max-w-none">
           <form action={saveRole} className="space-y-2">
             <input type="hidden" name="id" value={cur?.id ?? ""} />
             <div className="max-w-form"><Field label={tr("Role name")} name="name" defaultValue={cur?.name ?? ""} required /></div>

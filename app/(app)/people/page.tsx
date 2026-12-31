@@ -28,7 +28,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
     brands: await db.q<{ id: string; name: string }>("select id, name from brands where company_id = $1 and status = 'active' order by name", [ctx.companyId]),
     regions: await db.q<{ id: string; name: string }>("select id, name from regions where company_id = $1 and status = 'active' order by name", [ctx.companyId]),
   }));
-  const roleOpts = d.roles.map((r) => ({ value: r.id, label: r.name }));
+  const roleOpts = d.roles.map((r) => ({ value: r.id, label: tr(r.name) }));
   const canInvite = ctx.has("create", "users"), canEdit = ctx.has("edit", "users");
   const branchName = (id: string) => d.branches.find((b) => b.id === id)?.name ?? "branch";
   const nameOf = (list: { id: string; name: string }[], id: string) => list.find((x) => x.id === id)?.name ?? "—";
@@ -101,7 +101,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
         <Panel title={tr("Pending invitations")}>
           {d.invites.length === 0 ? <p className="text-sm text-muted">{tr("No pending invitations.")}</p> : (
             <ul className="divide-y divide-line">{d.invites.map((i) => (
-              <li key={i.id} className="flex items-center justify-between gap-1 py-1 text-sm"><span>{i.email}<span className="block text-xs text-muted">{tr("{0} · expires {1}", i.role, fmtDate(i.expires_at))}</span></span>
+              <li key={i.id} className="flex items-center justify-between gap-1 py-1 text-sm"><span>{i.email}<span className="block text-xs text-muted">{tr("{0} · expires {1}", tr(i.role), fmtDate(i.expires_at))}</span></span>
                 {canInvite && <form action={revokeInvitation}><input type="hidden" name="id" value={i.id} /><SubmitButton variant="secondary" pending="…">{tr("Withdraw")}</SubmitButton></form>}</li>))}</ul>
           )}
         </Panel>

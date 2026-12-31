@@ -1,4 +1,4 @@
-import { loadLocale, pageTitle, tr } from "@/lib/t";
+import { loadLocale, pageTitle, tr, trMessage } from "@/lib/t";
 import Link from "next/link";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
@@ -40,24 +40,24 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
       <div className="mb-2 flex flex-wrap gap-1" role="group" aria-label={tr("Report about")}>
         {choices.map((c) => <Link key={c.k} href={`/reports/builder?dataset=${encodeURIComponent(c.k)}`} aria-current={c.k === dataset ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${c.k === dataset ? "border-brand bg-brand-soft font-medium" : "border-line"}`}>{c.label}</Link>)}
       </div>
-      {!canExport ? <Panel title={tr("No access")}><p className="text-sm">{tr("You don't have permission to export {0}.", def.label.toLowerCase())}</p></Panel> : (
-        <FormCard title={tr("{0} report", def.label)}>
+      {!canExport ? <Panel title={tr("No access")}><p className="text-sm">{tr("You don't have permission to export {0}.", tr(def.label).toLowerCase())}</p></Panel> : (
+        <FormCard title={tr("{0} report", tr(def.label))}>
           <form method="get" action="/reports/builder" role="search" className="space-y-2">
             <input type="hidden" name="dataset" value={dataset} /><input type="hidden" name="go" value="1" />
             <fieldset><legend className="mb-0.5 text-sm font-medium">{tr("Columns")} <span className="font-normal text-muted">{tr("(up to {0})", MAX_COLUMNS)}</span></legend>
-              <div className="grid gap-x-3 sm:grid-cols-2">{catalog.map((c) => <label key={c.id} className="flex min-h-touch items-center gap-1.5 text-sm"><input type="checkbox" name="col" value={c.id} defaultChecked={cols.includes(c.id)} className="h-2 w-2" />{c.label}</label>)}</div></fieldset>
+              <div className="grid gap-x-3 sm:grid-cols-2">{catalog.map((c) => <label key={c.id} className="flex min-h-touch items-center gap-1.5 text-sm"><input type="checkbox" name="col" value={c.id} defaultChecked={cols.includes(c.id)} className="h-2 w-2" />{tr(c.label)}</label>)}</div></fieldset>
             <fieldset className="rounded-md border border-line p-2"><legend className="px-0.5 text-sm font-medium">{tr("Or total by group, with a chart")}</legend>
               <div className="grid gap-2 sm:grid-cols-3">
-                <Select label={tr("Group by")} name="by" placeholder={tr("Don't group")} options={catalog.filter((c) => c.type !== "number" && c.type !== "money").map((c) => ({ value: c.id, label: c.type === "date" ? tr("{0} (month)", c.label) : c.label }))} defaultValue={sp.by ?? ""} />
+                <Select label={tr("Group by")} name="by" placeholder={tr("Don't group")} options={catalog.filter((c) => c.type !== "number" && c.type !== "money").map((c) => ({ value: c.id, label: c.type === "date" ? tr("{0} (month)", tr(c.label)) : tr(c.label) }))} defaultValue={sp.by ?? ""} />
                 <Select label={tr("Measure")} name="measure" options={[{ value: "count", label: tr("Number of rows") }, { value: "sum", label: tr("Total of") }, { value: "avg", label: tr("Average of") }]} defaultValue={sp.measure ?? "count"} />
-                <Select label={tr("Number")} name="of" placeholder={catalog.some((c) => c.type === "number" || c.type === "money") ? tr("Only for total or average") : tr("None in this report")} options={catalog.filter((c) => c.type === "number" || c.type === "money").map((c) => ({ value: c.id, label: c.label }))} defaultValue={sp.of ?? ""} />
+                <Select label={tr("Number")} name="of" placeholder={catalog.some((c) => c.type === "number" || c.type === "money") ? tr("Only for total or average") : tr("None in this report")} options={catalog.filter((c) => c.type === "number" || c.type === "money").map((c) => ({ value: c.id, label: tr(c.label) }))} defaultValue={sp.of ?? ""} />
               </div></fieldset>
             <div className="grid gap-2 sm:grid-cols-3">
               {def.statuses.length > 0 && <Select label={tr("Only show status")} name="status" placeholder={tr("Any")} options={def.statuses.map((s) => ({ value: s, label: tr(titleCase(s)) }))} defaultValue={sp.status ?? ""} />}
               <Field label={tr("From (date added)")} name="from" type="date" defaultValue={sp.from ?? ""} /><Field label={tr("To¦date")} name="to" type="date" defaultValue={sp.to ?? ""} />
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
-              <Select label={tr("Sort by")} name="sort" placeholder={tr("Newest first")} options={catalog.map((c) => ({ value: c.id, label: c.label }))} defaultValue={sp.sort ?? ""} />
+              <Select label={tr("Sort by")} name="sort" placeholder={tr("Newest first")} options={catalog.map((c) => ({ value: c.id, label: tr(c.label) }))} defaultValue={sp.sort ?? ""} />
               <Select label={tr("Order¦sort")} name="dir" options={[{ value: "asc", label: tr("Ascending") }, { value: "desc", label: tr("Descending") }]} defaultValue={sp.dir ?? "asc"} />
             </div>
             <SubmitButton pending={tr("Running…")}>{tr("Preview")}</SubmitButton>
@@ -65,10 +65,10 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
         </FormCard>)}
       {preview && (
         <div className="mt-3 space-y-3">
-          {group && drawn.length > 0 && <Panel><Bars title={tr("{0} by {1}", preview.headers[1], preview.headers[0]!.toLowerCase())} rows={drawn} time={!!isTime} format={preview.types[1] === "money" ? cur : num} />{points.length > drawn.length && <p className="mt-1 text-xs text-muted">{tr("The chart shows {0} {1} of {2} groups. The table has them all.", isTime ? tr("the latest") : tr("the largest"), CHART_MAX, points.length)}</p>}</Panel>}
+          {group && drawn.length > 0 && <Panel><Bars title={tr("{0} by {1}", trMessage(preview.headers[1]!), trMessage(preview.headers[0]!).toLowerCase())} rows={drawn} time={!!isTime} format={preview.types[1] === "money" ? cur : num} />{points.length > drawn.length && <p className="mt-1 text-xs text-muted">{tr("The chart shows {0} {1} of {2} groups. The table has them all.", isTime ? tr("the latest") : tr("the largest"), CHART_MAX, points.length)}</p>}</Panel>}
           <Panel title={group ? tr("Totals") : tr("Preview (first {0} rows)", Math.min(25, preview.rows.length))}>
             {preview.rows.length === 0 ? <p className="text-sm text-muted">{tr("Nothing matches these filters.")}</p> : (
-              <TableWrap label={tr("Report preview")}><thead><tr>{preview.headers.map((h, i) => <Th key={h} num={preview.types[i] === "number" || preview.types[i] === "money"}>{h}</Th>)}</tr></thead>
+              <TableWrap label={tr("Report preview")}><thead><tr>{preview.headers.map((h, i) => <Th key={h} num={preview.types[i] === "number" || preview.types[i] === "money"}>{trMessage(h)}</Th>)}</tr></thead>
                 <tbody>{preview.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <Td key={j} num={preview.types[j] === "number" || preview.types[j] === "money"}>{show(v, preview.types[j]!)}</Td>)}</tr>)}</tbody></TableWrap>)}
           </Panel>
           {ctx.has("create", "reports") && (

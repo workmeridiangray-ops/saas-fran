@@ -30,7 +30,7 @@ export default async function Workspaces() {
             <form action={choose}>
               <input type="hidden" name="id" value={w.company_id} />
               <button className="flex min-h-touch w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface p-2 text-left shadow-raised hover:border-line-strong">
-                <span><span className="block font-medium">{w.name}</span><span className="text-xs text-muted">{w.role_names.join(", ")}</span></span>
+                <span><span className="block font-medium">{w.name}</span><span className="text-xs text-muted">{w.role_names.map((r) => tr(r)).join(", ")}</span></span>
                 <span className="text-sm font-medium text-brand">{tr("Open¦do")}</span>
               </button>
             </form>
