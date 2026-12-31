@@ -38,7 +38,7 @@ export function Remember() {
           if (e instanceof HTMLInputElement && (e.type === "checkbox" || e.type === "radio")) { if (e.checked === e.defaultChecked) e.checked = Array.isArray(v) ? v.includes(e.value) : v === e.value; }
           else if (e instanceof HTMLSelectElement) { const def = [...e.options].find((o) => o.defaultSelected)?.value ?? e.options[0]?.value ?? ""; if (!Array.isArray(v) && e.value === def && e.value !== v) e.value = v; }
           else if (!Array.isArray(v) && e.value === (e as HTMLInputElement).defaultValue && e.value !== v) e.value = v; }
-          done.add(key);
+          done.add(key); f.dispatchEvent(new Event("nm:restored"));     // lets dependent fields show or hide to match
         }
       } catch { /* storage unavailable: forms simply start empty */ }
     };

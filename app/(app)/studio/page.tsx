@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { guard } from "@/lib/guard";
-import { addField, addOptions, addRecordType, addStatuses, archiveField, archiveRecordType, restoreField, saveTerms } from "./actions";
+import { addField, addOptions, addRecordType, addStatuses, archiveField, archiveRecordType, moveFieldDown, moveFieldUp, restoreField, saveTerms } from "./actions";
 import { Field, FormCard, Select, TextArea } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
@@ -9,14 +10,14 @@ import { PageHeader, Panel, TableWrap, Td, Th } from "@/components/ui";
 import { ENTITIES, ENTITY_LABEL, KINDS, KIND_LABEL, type Entity, type Kind } from "@/lib/rules/studio";
 
 export const metadata = { title: "Configuration studio" };
-interface Row { id: string; entity: Entity | "records"; record_type_id: string | null; key: string; label: string; kind: Kind; options: string[]; required: boolean; archived: boolean }
+interface Row { id: string; entity: Entity | "records"; record_type_id: string | null; key: string; label: string; kind: Kind; options: string[]; required: boolean; archived: boolean; section: string; show_if_key: string | null; show_if_value: string | null }
 const DEFAULTS = { branch: ["Branch", "Branches"], task: ["Task", "Tasks"], ticket: ["Ticket", "Tickets"] } as const;
 
 export default async function Studio({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const ctx = await requireCtx(); const denied = guard(ctx, "studio", { what: "the configuration studio" }); if (denied) return denied;
   const { ok, err } = await searchParams; const canEdit = ctx.has("configure", "studio");
   const d = await asUser(ctx.user.id, async (db) => ({
-    fields: await db.q<Row>("select id, entity, record_type_id, key, label, kind, options, required, archived from custom_fields where company_id = $1 order by entity, position, created_at", [ctx.companyId]),
+    fields: await db.q<Row>("select id, entity, record_type_id, key, label, kind, options, required, archived, section, show_if_key, show_if_value from custom_fields where company_id = $1 order by entity, position, created_at", [ctx.companyId]),
     types: await db.q<{ id: string; singular: string; plural: string; statuses: string[]; flow: string; archived: boolean }>("select id, singular, plural, statuses, flow, archived from record_types where company_id = $1 order by plural", [ctx.companyId]),
     terms: await db.q<{ term: keyof typeof DEFAULTS; singular: string; plural: string }>("select term, singular, plural from terminology where company_id = $1", [ctx.companyId]),
   }));
@@ -33,11 +34,13 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
               <tbody>{d.fields.map((f) => (
                 <tr key={f.id}>
                   <Td>{f.label}{f.required && <span className="text-danger"> *</span>}{f.archived && <span className="ml-1 text-xs text-muted">(archived)</span>}
-                    {f.kind === "select" && <div className="text-xs text-muted">{f.options.join(", ")}</div>}</Td>
+                    {f.kind === "select" && <div className="text-xs text-muted">{f.options.join(", ")}</div>}
+                    {f.section && <div className="text-xs text-muted">Section: {f.section}</div>}
+                    {f.show_if_key && <div className="text-xs text-muted">Shown when {d.fields.find((x) => x.key === f.show_if_key && x.entity === f.entity && x.record_type_id === f.record_type_id)?.label ?? f.show_if_key} is {f.show_if_value === "true" ? "yes" : f.show_if_value === "false" ? "no" : f.show_if_value}</div>}</Td>
                   <Td>{f.entity === "records" ? d.types.find((x) => x.id === f.record_type_id)?.plural ?? "Records" : ENTITY_LABEL[f.entity]}</Td><Td>{KIND_LABEL[f.kind]}</Td>
                   <Td>{canEdit && (
                     <form className="flex items-center gap-1"><input type="hidden" name="id" value={f.id} />
-                      {f.archived ? <button formAction={restoreField} className="text-sm font-medium text-brand">Restore</button> : <button formAction={archiveField} className="text-sm font-medium text-brand">Archive</button>}
+                      {f.archived ? <button formAction={restoreField} className="text-sm font-medium text-brand">Restore</button> : <><Link href={`/studio/fields/${f.id}`} className="inline-flex min-h-touch items-center text-sm font-medium text-brand">Edit<span className="sr-only"> {f.label}</span></Link><button formAction={moveFieldUp} aria-label={`Move ${f.label} up`} className="min-h-touch min-w-touch text-sm text-brand">↑</button><button formAction={moveFieldDown} aria-label={`Move ${f.label} down`} className="min-h-touch min-w-touch text-sm text-brand">↓</button><button formAction={archiveField} className="min-h-touch text-sm font-medium text-brand">Archive</button></>}
                     </form>)}
                     {canEdit && f.kind === "select" && !f.archived && (
                       <form action={addOptions} className="mt-1 flex items-end gap-1"><input type="hidden" name="id" value={f.id} />
@@ -46,7 +49,7 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
                   </Td>
                 </tr>))}</tbody>
             </TableWrap>)}
-          <p className="mt-1 text-xs text-muted">A field&apos;s name, type and place can&apos;t change once added. Archive it and add a new one. Archiving hides it but keeps the values already saved.</p>
+          <p className="mt-1 text-xs text-muted">A field&apos;s type and place can&apos;t change once added. Archive it and add a new one. Archiving hides it but keeps the values already saved.</p>
         </Panel>
         {canEdit && (
           <FormCard title="Add a field">
@@ -55,6 +58,8 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
               <Field label="Field name" name="label" required maxLength={60} hint="For example Seating capacity or Lease end date." />
               <Select label="Type" name="kind" options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
               <TextArea label="Options (for list fields)" name="options" rows={2} hint="Separate with commas or new lines." />
+              {d.types.some((x) => !x.archived) && <Select label="Links to (for link fields)" name="link_type" placeholder="Choose…" options={d.types.filter((x) => !x.archived).map((x) => ({ value: x.id, label: x.plural }))} />}
+              <Field label="Section" name="section" maxLength={60} hint="Optional heading. Fields with the same section are shown together." />
               <label className="flex min-h-touch items-center gap-1.5 text-sm"><input type="checkbox" name="required" className="h-2 w-2" />Required</label>
               <SubmitButton pending="Adding…">Add field</SubmitButton>
             </form>
@@ -68,6 +73,7 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
                 <span className="block text-xs text-muted">{t.statuses.join(" → ")} · {t.flow === "free" ? "any order" : "one step at a time"}</span>
                 {canEdit && !t.archived && (<div className="mt-1 flex flex-wrap items-end gap-2">
                   <form action={addStatuses} className="flex items-end gap-1"><input type="hidden" name="id" value={t.id} /><input name="statuses" aria-label={`New statuses for ${t.plural}`} placeholder="Add statuses" className="min-h-touch w-32 rounded-md border border-line-strong bg-surface px-1 text-sm" /><button className="min-h-touch text-sm font-medium text-brand">Add</button></form>
+                  <Link href={`/studio/types/${t.id}`} className="inline-flex min-h-touch items-center text-sm font-medium text-brand">Approvals and automatic actions<span className="sr-only"> for {t.plural}</span></Link>
                   <form action={archiveRecordType}><input type="hidden" name="id" value={t.id} /><button className="min-h-touch text-sm font-medium text-brand">Archive</button></form></div>)}</li>))}</ul>)}
         </Panel>
         {canEdit && (

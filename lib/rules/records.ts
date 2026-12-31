@@ -1,6 +1,6 @@
 /** Company-defined record types: names, statuses and the allowed moves between them. Pure; the database repeats the checks. */
 export type Flow = "free" | "sequential";
-export interface RecordType { id: string; slug: string; singular: string; plural: string; statuses: string[]; flow: Flow; archived: boolean }
+export interface RecordType { id: string; slug: string; singular: string; plural: string; statuses: string[]; flow: Flow; archived: boolean; approve_statuses?: string[] }
 
 export function slugFromName(name: string): string {
   const k = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);

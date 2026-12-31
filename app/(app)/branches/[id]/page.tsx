@@ -12,7 +12,7 @@ import { BRANCH_LABEL, nextBranchStates, type BranchStatus } from "@/lib/rules/b
 import { fmtDateTime } from "@/lib/format";
 import { loadFields } from "@/lib/studio";
 import { CustomFields } from "@/components/studio/CustomFields";
-import { showValue, type CustomValues } from "@/lib/rules/studio";
+import { isVisible, showValue, type CustomValues } from "@/lib/rules/studio";
 
 const TONE: Record<BranchStatus, Tone> = { planned: "neutral", opening: "info", active: "ok", suspended: "warn", closing: "warn", closed: "neutral" };
 
@@ -67,7 +67,7 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
               <SubmitButton>Save changes</SubmitButton>
             </form>
           </FormCard>
-        ) : <Panel title="Details"><p className="text-sm">{b.address.line1 || "No address"}<br />{b.address.phone}</p>{d.defs.map((f) => <p key={f.key} className="mt-1 text-sm"><span className="text-muted">{f.label}: </span>{showValue(f, b.custom[f.key])}</p>)}</Panel>}
+        ) : <Panel title="Details"><p className="text-sm">{b.address.line1 || "No address"}<br />{b.address.phone}</p>{d.defs.filter((f) => isVisible(f, (k) => String(b.custom[k] ?? ""))).map((f) => <p key={f.key} className="mt-1 text-sm"><span className="text-muted">{f.label}: </span>{showValue(f, b.custom[f.key])}</p>)}</Panel>}
         <Panel title="History">
           <TableWrap label="Branch history"><thead><tr><Th>When</Th><Th>Status</Th><Th>Region</Th><Th>Brand</Th></tr></thead>
             <tbody>{d.history.map((h, i) => <tr key={i}><Td>{fmtDateTime(h.valid_from, ctx.company.timezone)}</Td><Td>{BRANCH_LABEL[h.status as BranchStatus] ?? h.status}</Td><Td>{h.region ?? "—"}</Td><Td>{h.brand ?? "—"}</Td></tr>)}</tbody></TableWrap>

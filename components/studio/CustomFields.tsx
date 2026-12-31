@@ -1,20 +1,35 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
 import { Field, Select } from "@/components/ui/fields";
-import { inputName, type CustomValues, type FieldDef } from "@/lib/rules/studio";
+import { bySection, inputName, isVisible, type CustomValues, type FieldDef } from "@/lib/rules/studio";
 
-/** Renders the company's own fields for a record form. Values come back as cf_<key> inputs. */
+/**
+ * Renders the company's own fields for a record form. Values come back as cf_<key> inputs. A field that depends on another is
+ * hidden and switched off while it doesn't apply, so it is neither required nor sent. The server and the database check the same rule.
+ */
 export function CustomFields({ defs, values = {} }: { defs: FieldDef[]; values?: CustomValues }) {
+  const box = useRef<HTMLDivElement>(null), start = Object.fromEntries(defs.map((d) => [d.key, String(values[d.key] ?? "")]));
+  const [now, setNow] = useState<Record<string, string>>(start);
+  useEffect(() => {
+    const form = box.current?.closest("form"); if (!form || !defs.some((d) => d.show_if_key)) return;
+    const read = () => setNow(Object.fromEntries(defs.map((d) => { const e = form.elements.namedItem(inputName(d.key)); return [d.key, e instanceof HTMLInputElement && e.type === "checkbox" ? String(e.checked) : ((e as HTMLInputElement | null)?.value ?? "")]; })));
+    const later = () => setTimeout(read, 0); read();                     // a reset changes the values only after the event
+    for (const e of ["input", "change", "nm:restored"]) form.addEventListener(e, read); form.addEventListener("reset", later);
+    return () => { for (const e of ["input", "change", "nm:restored"]) form.removeEventListener(e, read); form.removeEventListener("reset", later); };
+  }, [defs]);
   if (defs.length === 0) return null;
+  const one = (d: FieldDef) => {
+    const name = inputName(d.key), v = values[d.key], off = !isVisible(d, (k) => now[k] ?? "");
+    const input = d.kind === "select" || d.kind === "link" ? <Select label={`${d.label}${d.required ? " *" : ""}`} name={name} disabled={off} options={d.kind === "link" ? d.linkOptions ?? [] : d.options.map((o) => ({ value: o, label: o }))} placeholder="Choose…" defaultValue={typeof v === "string" ? v : ""} />
+      : d.kind === "checkbox" ? <label className="flex min-h-touch items-center gap-1.5 text-sm"><input type="checkbox" name={name} disabled={off} defaultChecked={v === true} className="h-2 w-2" />{d.label}</label>
+        : <Field label={d.label} name={name} disabled={off} required={d.required} type={d.kind === "number" ? "number" : d.kind === "date" ? "date" : "text"} step={d.kind === "number" ? "any" : undefined} defaultValue={v === undefined ? "" : String(v)} />;
+    return <div key={d.key} hidden={off}>{input}</div>;
+  };
   return (
-    <fieldset className="space-y-2 rounded-md border border-line p-2">
-      <legend className="px-0.5 text-sm font-medium">Additional details</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {defs.map((d) => {
-          const name = inputName(d.key); const v = values[d.key];
-          if (d.kind === "select") return <Select key={d.key} label={`${d.label}${d.required ? " *" : ""}`} name={name} options={d.options.map((o) => ({ value: o, label: o }))} placeholder="Choose…" defaultValue={typeof v === "string" ? v : ""} />;
-          if (d.kind === "checkbox") return <label key={d.key} className="flex min-h-touch items-center gap-1.5 text-sm"><input type="checkbox" name={name} defaultChecked={v === true} className="h-2 w-2" />{d.label}</label>;
-          return <Field key={d.key} label={d.label} name={name} required={d.required} type={d.kind === "number" ? "number" : d.kind === "date" ? "date" : "text"} step={d.kind === "number" ? "any" : undefined} defaultValue={v === undefined ? "" : String(v)} />;
-        })}
-      </div>
-    </fieldset>
+    <div ref={box} className="space-y-2">{bySection(defs).map((g) => (
+      <fieldset key={g.section} hidden={g.defs.every((d) => !isVisible(d, (k) => now[k] ?? ""))} className="space-y-2 rounded-md border border-line p-2">
+        <legend className="px-0.5 text-sm font-medium">{g.section || "Additional details"}</legend>
+        <div className="grid gap-2 sm:grid-cols-2">{g.defs.map(one)}</div>
+      </fieldset>))}</div>
   );
 }
