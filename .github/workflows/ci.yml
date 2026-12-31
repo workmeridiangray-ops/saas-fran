@@ -28,10 +28,14 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/ci
           APP_URL: http://127.0.0.1:3100
           CRON_SECRET: test-cron-secret-0123456789
+          WEBHOOK_ALLOW_PRIVATE: "1"            # test receivers run on localhost; never set in production
+          STRIPE_SECRET_KEY: sk_test_standin    # stand-in payment and identity servers from tests/e2e/fakes
+          STRIPE_WEBHOOK_SECRET: whsec_standin
+          STRIPE_API_BASE: http://127.0.0.1:3201
+          DNS_SERVER: 127.0.0.1:5399
         run: |
           createdb ci
           bash scripts/migrate.sh
-          printf 'DATABASE_URL=%s\nAPP_URL=%s\nCRON_SECRET=%s\n' "$DATABASE_URL" "$APP_URL" "$CRON_SECRET" > .env.local
           npm i --no-save playwright && npx playwright install --with-deps chromium
           (PORT=3100 HOSTNAME_BIND=127.0.0.1 bash scripts/start-standalone.sh > server.log 2>&1 &)
           npx --yes wait-on http://127.0.0.1:3100/api/health

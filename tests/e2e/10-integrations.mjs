@@ -63,7 +63,7 @@ await step("events that weren't subscribed aren't sent", async () => {
 await step("a failing receiver is retried; the log shows the failure; Retry delivers it", async () => {
   mode = 500; await owner.goto(BASE + "/tickets/new"); await owner.getByLabel("Title").fill("Second ticket"); await owner.getByRole("button", { name: "Raise ticket" }).click(); await owner.getByText("Ticket raised.").waitFor();
   const r = await cron(); expect(r.failed === 1, JSON.stringify(r));
-  await owner.goto(BASE + "/integrations"); await owner.getByText("The receiver answered 500").first().waitFor(); const [d] = await q("select attempts, status, next_attempt_at > now() later from webhook_deliveries where payload->'data'->>'title' = 'Second ticket'"); expect(d.status === "failed" && d.attempts === 1 && d.later, JSON.stringify(d));
+  await owner.goto(BASE + "/integrations"); await owner.getByText("The receiver answered 500").first().waitFor(); const [d] = await q("select attempts, status, next_attempt_at > now() later from webhook_deliveries where payload->'data'->>'title' = 'Second ticket' and company_id = (select id from companies where name = $1)", [CO]); expect(d.status === "failed" && d.attempts === 1 && d.later, JSON.stringify(d));
   expect((await cron()).failed === 0, "retried before its backoff elapsed");
   mode = 200; await owner.locator("tr", { hasText: "ticket.created" }).filter({ hasText: "Failed" }).getByRole("button", { name: "Retry" }).click(); await owner.getByText("Queued to send again.").waitFor();
   const r2 = await cron(); expect(r2.sent === 1, JSON.stringify(r2)); await owner.goto(BASE + "/integrations"); await owner.locator("tr", { hasText: "Second ticket" }).count().catch(() => 0);

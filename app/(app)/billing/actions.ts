@@ -1,7 +1,9 @@
 "use server";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
-import { fail, run, str } from "@/lib/flash";
+import { redirect } from "next/navigation";
+import { fail, run, str, uuid } from "@/lib/flash";
+import { cardPayments, checkoutUrl } from "@/lib/billing/provider";
 
 export async function changePlan(f: FormData) {
   const ctx = await requireCtx(); const to = str(f, "to");
@@ -28,4 +30,16 @@ export async function closeCompany(f: FormData) {
     if (confirm !== ctx.company.name) fail("Type the company name exactly to confirm.");
     await asUser(ctx.user.id, (db) => db.q("select public.close_company($1)", [ctx.companyId]));
   });
+}
+
+/** Opens the hosted card checkout for one open invoice. Works while the workspace is read-only, so a late payer can fix it. */
+export async function payInvoice(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id"); let url: string | null = null;
+  try {
+    if (ctx.has("configure", "billing") && cardPayments()) {
+      const inv = await asUser(ctx.user.id, (db) => db.one<{ id: string; number: string; amount_minor: string; currency: string }>("select id, number, amount_minor, currency from platform_invoices where id = $1 and company_id = $2 and status = 'open'", [id, ctx.companyId]));
+      if (inv) url = await checkoutUrl({ id: inv.id, number: inv.number, amountMinor: Number(inv.amount_minor), currency: inv.currency, companyId: ctx.companyId }, ctx.user.email);
+    }
+  } catch (e) { console.error("[billing] checkout", e); }
+  redirect(url ?? `/billing?err=${encodeURIComponent("Card payment couldn't be started. Try again in a minute, or pay by bank transfer.")}`);
 }

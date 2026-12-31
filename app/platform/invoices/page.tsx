@@ -4,7 +4,7 @@ import { requireStaff } from "@/lib/platform";
 import { markInvoicePaid, voidInvoice } from "../actions";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
-import { PageHeader, StateMessage, Status, TableWrap, Td, Th } from "@/components/ui";
+import { Alert, PageHeader, StateMessage, Status, TableWrap, Td, Th } from "@/components/ui";
 import { formatMinor } from "@/lib/rules/money";
 import { fmtDate } from "@/lib/format";
 
@@ -14,10 +14,13 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
   const staff = await requireStaff(); const { status = "open", ok, err } = await searchParams;
   const rows = await asService((db) => db.q<{ id: string; number: string; company: string; company_id: string; status: string; amount_minor: string; currency: string; due_at: string; paid_at: string | null }>(
     "select i.id, i.number, c.name company, c.id company_id, i.status, i.amount_minor, i.currency, i.due_at, i.paid_at from platform_invoices i join companies c on c.id = i.company_id where ($1 = '' or i.status = $1) order by i.due_at desc limit 300", [status]));
+  const problems = await asService((db) => db.q<{ id: string; number: string; company: string; status: string; detail: string | null; session_id: string; settled_at: string }>(
+    "select a.id, i.number, c.name company, a.status, a.detail, a.session_id, a.settled_at from payment_attempts a join platform_invoices i on i.id = a.invoice_id join companies c on c.id = i.company_id where a.status in ('mismatch','duplicate') order by a.settled_at desc limit 20"));
   const canAct = staff.role === "super_admin" || staff.role === "billing";
   return (
     <>
       <PageHeader title="Invoices" description="Subscription invoices from companies to the platform. Royalties between franchise partners and brands are not shown here." /><Flash ok={ok} err={err} />
+      {problems.length > 0 && <div className="mb-3 max-w-prose"><Alert tone="warn" title="Card payments to review in Stripe"><ul className="space-y-0.5">{problems.map((x) => <li key={x.id}>{x.number} · {x.company}: {x.detail ?? x.status} <span className="text-xs text-muted">({x.session_id})</span></li>)}</ul></Alert></div>}
       <div className="mb-2 flex gap-1">{["open", "paid", "void", ""].map((s) => <Link key={s} href={`/platform/invoices?status=${s}`} aria-current={status === s ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${status === s ? "border-brand bg-brand-soft font-medium" : "border-line bg-surface hover:bg-sunken"}`}>{s ? s[0]!.toUpperCase() + s.slice(1) : "All"}</Link>)}</div>
       {rows.length === 0 ? <StateMessage title="No invoices here">Invoices are issued automatically when trials end and subscriptions renew.</StateMessage> : (
         <TableWrap label="Invoices"><thead><tr><Th>Invoice</Th><Th>Company</Th><Th>Due</Th><Th num>Amount</Th><Th>Status</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>

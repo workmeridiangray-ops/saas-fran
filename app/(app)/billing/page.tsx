@@ -2,8 +2,8 @@ import Link from "next/link";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { guard } from "@/lib/guard";
-import { cancelPendingChange, changePlan, closeCompany } from "./actions";
-import { billing } from "@/lib/billing/provider";
+import { cancelPendingChange, changePlan, closeCompany, payInvoice } from "./actions";
+import { cardPayments, instructions } from "@/lib/billing/provider";
 import { Field, FormCard } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
@@ -17,9 +17,9 @@ interface PV { plan_id: string; name: string; version: number; monthly_price_min
 const lim = (n: number | null) => (n === null ? "Unlimited" : n.toLocaleString("en"));
 const INV_TONE: Record<string, Tone> = { open: "warn", paid: "ok", void: "neutral" };
 
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ to?: string; changed?: string; ok?: string; err?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ to?: string; changed?: string; paid?: string; cancelled?: string; ok?: string; err?: string }> }) {
   const ctx = await requireCtx(); const denied = guard(ctx, "billing", { what: "billing" }); if (denied) return denied;
-  const { to, changed, ok, err } = await searchParams;
+  const { to, changed, paid, cancelled, ok, err } = await searchParams;
   const m = (n: number | string, cur = ctx.company.currency) => formatMinor(Number(n), cur);
   const d = await asUser(ctx.user.id, async (db) => {
     const n = async (sql: string) => Number((await db.one<{ n: string }>(sql, [ctx.companyId]))!.n);
@@ -50,7 +50,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <PageHeader title="Plan & billing" description="Your SaaS subscription. Franchise royalties are separate and live under Sales & royalties." />
       <Flash ok={ok} err={err} />
       {changed && <div className="mb-2 max-w-prose"><Alert tone="ok" title={changed === "now" ? "Plan changed" : "Plan change scheduled"}>{changed === "now" ? "It applies now, during your trial." : `It starts at your next renewal on ${fmtDate(d.sub?.current_period_end)}. Nothing was deleted and past invoices are unchanged.`}</Alert></div>}
-      {openInv.length > 0 && <div className="mb-2 max-w-prose"><Alert tone="warn" title={`${openInv.length} unpaid invoice${openInv.length > 1 ? "s" : ""}`}>{billing.instructions(openInv[0]!)}</Alert></div>}
+      {paid && <div className="mb-2 max-w-prose">{d.invoices.some((i) => i.number === paid && i.status === "paid")
+        ? <Alert tone="ok" title="Payment received">Invoice {paid} is paid. Thank you.</Alert>
+        : <Alert tone="info" title="Confirming your payment">Your card provider is confirming the payment for {paid}. This usually takes a few seconds; refresh to check.</Alert>}</div>}
+      {cancelled && <div className="mb-2 max-w-prose"><Alert tone="info" title="Payment cancelled">Nothing was charged. The invoice is still open.</Alert></div>}
+      {openInv.length > 0 && <div className="mb-2 max-w-prose"><Alert tone="warn" title={`${openInv.length} unpaid invoice${openInv.length > 1 ? "s" : ""}`}>{cardPayments() ? "Pay by card below, or by bank transfer. " : ""}{instructions(openInv[0]!)}</Alert></div>}
       <div className="grid gap-3 xl:grid-cols-3">
         <Panel title="Your plan"><p className="text-lg font-semibold">{cur.name} <Status tone={trial ? "info" : d.sub?.status === "active" ? "ok" : "warn"}>{trial ? "Trial" : d.sub ? d.sub.status.replace("_", " ").replace(/^./, (c) => c.toUpperCase()) : ""}</Status></p>
           <p className="text-sm text-muted">{m(cur.monthly_price_minor, cur.currency)} per month · v{cur.version}</p>
@@ -68,8 +72,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           <div className="flex flex-wrap gap-1"><form action={changePlan}><input type="hidden" name="to" value={target.plan_id} /><SubmitButton pending="Confirming…">{ev.requiresChoice ? "Confirm and choose what stays active" : "Confirm change"}</SubmitButton></form><ButtonLink href="/billing">Keep {cur.name}</ButtonLink></div></section>)}
       <h2 className="mb-1 mt-4 text-sm font-semibold text-muted">Invoices</h2>
       {d.invoices.length === 0 ? <p className="text-sm text-muted">No invoices yet. Your first one is issued when the trial ends.</p> : (
-        <TableWrap label="Invoices"><thead><tr><Th>Invoice</Th><Th>Period</Th><Th>Due</Th><Th num>Amount</Th><Th>Status</Th></tr></thead>
-          <tbody>{d.invoices.map((i) => <tr key={i.id}><Td className="font-medium">{i.number}</Td><Td>{fmtDate(i.period_start)} – {fmtDate(i.period_end)}</Td><Td>{fmtDate(i.due_at)}</Td><Td num>{m(i.amount_minor, i.currency)}</Td><Td><Status tone={INV_TONE[i.status] ?? "neutral"}>{i.status[0]!.toUpperCase() + i.status.slice(1)}</Status>{i.paid_at && <span className="block text-xs text-muted">Paid {fmtDate(i.paid_at)}</span>}</Td></tr>)}</tbody></TableWrap>)}
+        <TableWrap label="Invoices"><thead><tr><Th>Invoice</Th><Th>Period</Th><Th>Due</Th><Th num>Amount</Th><Th>Status</Th><Th><span className="sr-only">Pay</span></Th></tr></thead>
+          <tbody>{d.invoices.map((i) => <tr key={i.id}><Td className="font-medium">{i.number}</Td><Td>{fmtDate(i.period_start)} – {fmtDate(i.period_end)}</Td><Td>{fmtDate(i.due_at)}</Td><Td num>{m(i.amount_minor, i.currency)}</Td><Td><Status tone={INV_TONE[i.status] ?? "neutral"}>{i.status[0]!.toUpperCase() + i.status.slice(1)}</Status>{i.paid_at && <span className="block text-xs text-muted">Paid {fmtDate(i.paid_at)}</span>}</Td><Td>{i.status === "open" && canConfig && cardPayments() && <form action={payInvoice}><input type="hidden" name="id" value={i.id} /><SubmitButton pending="Opening checkout…">Pay by card</SubmitButton></form>}</Td></tr>)}</tbody></TableWrap>)}
       {canConfig && (
         <div className="mt-4 grid gap-3 lg:grid-cols-2">
           <Panel title="Export your data"><p className="mb-1 text-sm text-muted">Download everything in your workspace as one JSON file. Available any time, including after a suspension or during closure.</p><ButtonLink href="/api/export/company">Download company data (JSON)</ButtonLink></Panel>
