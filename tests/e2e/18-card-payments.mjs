@@ -15,7 +15,7 @@ await step("a company whose trial ended has an unpaid invoice", async () => {
   expect(await status() === "suspended", "expected a long-overdue company to be read-only: " + await status());
 }, page);
 await step("cancelling at the checkout charges nothing", async () => {
-  await page.goto(BASE + "/billing"); await page.getByRole("button", { name: "Pay by card" }).click(); await page.getByRole("heading", { name: /invoice/ }).waitFor(); await page.getByText("29900 usd").waitFor();
+  await page.goto(BASE + "/billing"); await page.getByRole("button", { name: "Pay by card" }).click(); await page.getByRole("heading", { name: /invoice/, level: 1 }).waitFor(); await page.getByText("29900 usd").waitFor();
   await page.getByRole("link", { name: "Cancel" }).click(); await page.getByText("Nothing was charged.").waitFor(); expect((await inv()).status === "open", "invoice changed");
 }, page);
 await step("forged, replayed and altered webhooks are refused", async () => {

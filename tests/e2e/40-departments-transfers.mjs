@@ -12,7 +12,7 @@ await step("a company with two branches, a department, a manager and a cook", as
   ({ page: mgr } = await inviteAndJoin(owner, browser, uniq("partsm"), "Moe Manager", "Branch manager")); ({ page: cook } = await inviteAndJoin(owner, browser, uniq("partsc"), "Cam Cook", "Branch manager"));
 }, owner);
 await step("someone limited to a department sees its work and nobody else's", async () => {
-  await q("insert into tasks(company_id, branch_id, title, created_by) select $1, $2, 'Count the till', user_id from memberships where company_id = $1 limit 1", [cid, b1]);
+  await q("insert into tasks(company_id, branch_id, title, created_by) select $1, $2, 'Count the till', m.user_id from memberships m join profiles p on p.id = m.user_id where m.company_id = $1 and p.display_name = 'Pia Parts'", [cid, b1]);
   await owner.goto(BASE + "/tasks/new"); await f(owner, "Title").fill("Descale the boiler"); await owner.getByLabel("Branch", { exact: true }).selectOption({ label: "Coast" }); await owner.getByLabel("Department").selectOption({ label: "Kitchen" }); await owner.locator("main form button").last().click(); await said(owner, "Descale the boiler");
   await owner.goto(BASE + "/people"); await owner.locator("tr", { hasText: "Cam Cook" }).getByRole("link", { name: "Edit access" }).click(); await owner.locator("form", { has: owner.getByRole("button", { name: "Save access" }) }).getByRole("checkbox", { name: "Kitchen" }).check(); await press(owner, "Save access"); await said(owner, "Department Kitchen");
   await cook.goto(BASE + "/tasks"); await cook.locator("main").getByRole("link", { name: "Descale the boiler", exact: true }).waitFor(); expect(await cook.getByText("Count the till").count() === 0, "saw another department's task");
