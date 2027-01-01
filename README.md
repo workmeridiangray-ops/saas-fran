@@ -22,7 +22,9 @@ Scope and design direction: [`docs/project-brief.md`](docs/project-brief.md) · 
 - **Your own set-up:** custom fields (with sections and "show only if" rules), renamed terms, your own record types with a status flow, links between records and actions when a status changes.
 - **Reports:** a builder over eleven areas plus your own record types, grouping with a chart, saved and scheduled reports, CSV exports with a log.
 - **Integrations:** API keys, a read API, endpoints for printers and time clocks, signed webhooks with a delivery log.
-- **Your business:** plans with limits, invoices, renewals, card payment through Stripe, company export, closure and deletion, platform admin, audit log.
+- **Public website:** home, a page for each feature and industry, pricing, help, demonstration requests, product updates and a service status page.
+- **Support:** customers ask for help inside the app. Your staff can look at a workspace only after the customer allows it: read only, for 1 to 72 hours, with pay and private staff details hidden, and the customer can end it.
+- **Your business:** plans with limits, add-ons, discount codes, itemised invoices, renewals, card payment through Stripe, company export, closure and deletion, platform admin, audit log.
 - **Printing:** statements, orders, invoices and certificates on one clean page; the browser's print window saves them as PDF.
 - **Languages:** English and Spanish on every screen, message, notification and email.
 
@@ -70,11 +72,9 @@ The brief lists several hundred screens. The core workflows above are complete, 
 
 | Area | Not built |
 |---|---|
-| Public website | Separate pages per industry and feature, book a demonstration, product updates, status page. (Home, pricing and help exist.) |
 | Getting data in | A sample-data workspace; importing people, stock counts and past sales. (Branches, suppliers and catalogue items can be imported.) |
 | Branches | A map of all branches (each address opens in OpenStreetMap). |
 | Customers | Surveys and feedback. |
-| Running the platform | Coupons, paid add-ons, time-limited support access to a customer's workspace, customer support tickets to you. |
 
 ## What isn't built, and why
 None of these is half-wired: there is no screen or setting for them.

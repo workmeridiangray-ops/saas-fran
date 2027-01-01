@@ -56,4 +56,5 @@ export async function endSession(): Promise<void> {
   c.delete(SESSION_COOKIE); c.delete(WORKSPACE_COOKIE);
 }
 export async function setWorkspace(companyId: string) { (await cookies()).set(WORKSPACE_COOKIE, companyId, cookieOpts(DAYS * 86400)); }
+export async function clearWorkspace() { (await cookies()).delete(WORKSPACE_COOKIE); }
 export async function activeWorkspaceId() { return (await cookies()).get(WORKSPACE_COOKIE)?.value ?? null; }

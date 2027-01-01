@@ -43,3 +43,18 @@ export async function payInvoice(f: FormData) {
   } catch (e) { console.error("[billing] checkout", e); }
   redirect(url ?? `/billing?err=${encodeURIComponent("Card payment couldn't be started. Try again in a minute, or pay by bank transfer.")}`);
 }
+export async function addAddon(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "addon"), qty = Number(str(f, "qty"));
+  return run("/billing", "/billing", "Added. Your new limits apply now.", async () => {
+    if (!Number.isInteger(qty) || qty < 1 || qty > 50) fail("Choose between 1 and 50.");
+    await asUser(ctx.user.id, (db) => db.q("select public.add_addon($1,$2,$3)", [ctx.companyId, id, qty]));
+  });
+}
+export async function removeAddon(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id");
+  return run("/billing", "/billing", "Add-on removed. If it was already paid for, it stays until this month ends.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.remove_addon($1)", [id])); });
+}
+export async function applyCode(f: FormData) {
+  const ctx = await requireCtx(); const code = str(f, "code");
+  return run("/billing", "/billing", "Discount added.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.redeem_coupon($1,$2)", [ctx.companyId, code])); });
+}

@@ -1,5 +1,6 @@
 import { loadLocale, tr } from "@/lib/t";
 import Link from "next/link";
+import { features, industries } from "@/lib/site";
 import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 
 export const dynamic = "force-dynamic";
@@ -12,10 +13,11 @@ export default async function PublicLayout({ children }: { children: React.React
     <div className="flex min-h-screen flex-col bg-canvas">
       <header className="border-b border-line bg-surface"><div className="mx-auto flex w-full max-w-[72rem] flex-wrap items-center gap-x-2 px-3 py-1">
         <Link href="/welcome" className="mr-auto inline-flex min-h-touch items-center text-base font-semibold text-brand">{tr("Network Manager")}</Link>
-        <nav aria-label={tr("Main")} className="flex flex-wrap items-center gap-x-1"><Link href="/pricing" className={link}>{tr("Pricing")}</Link><Link href="/help" className={link}>{tr("Help")}</Link><Link href="/signin" className={link}>{tr("Sign in")}</Link></nav>
+        <nav aria-label={tr("Main")} className="flex flex-wrap items-center gap-x-1"><Link href="/pricing" className={link}>{tr("Pricing")}</Link><Link href="/help" className={link}>{tr("Help")}</Link><Link href="/demo" className={link}>{tr("Book a demonstration")}</Link><Link href="/signin" className={link}>{tr("Sign in")}</Link></nav>
         <Link href="/signup" className="inline-flex min-h-touch items-center rounded-md bg-brand px-2 text-sm font-medium text-white">{tr("Start free trial")}</Link></div></header>
       <main className="mx-auto w-full max-w-[72rem] flex-1 px-3 py-4">{children}</main>
-      <footer className="border-t border-line bg-surface"><div className="mx-auto flex w-full max-w-[72rem] flex-wrap items-center justify-between gap-1 px-3 py-1"><p className="text-xs text-muted">{tr("Network Manager")}</p><LanguageSwitch next="/welcome" /></div></footer>
+      <footer className="border-t border-line bg-surface"><div className="mx-auto grid w-full max-w-[72rem] gap-3 px-3 py-3 sm:grid-cols-3">
+        {[[tr("What it does"), ...features().map((f) => [`/features/${f.slug}`, f.name])], [tr("Who it's for"), ...industries().map((f) => [`/industries/${f.slug}`, f.name])], [tr("More"), ["/pricing", tr("Pricing")], ["/demo", tr("Book a demonstration")], ["/help", tr("Help")], ["/updates", tr("Product updates")], ["/status", tr("Service status")]]].map(([title, ...links]) => <nav key={title as string} aria-label={title as string}><p className="text-sm font-semibold">{title}</p><ul>{(links as string[][]).map(([h, l]) => <li key={h}><Link href={h!} className="inline-flex min-h-touch items-center text-sm hover:text-brand">{l}</Link></li>)}</ul></nav>)}</div><div className="mx-auto flex w-full max-w-[72rem] flex-wrap items-center justify-between gap-1 px-3 py-1"><p className="text-xs text-muted">{tr("Network Manager")}</p><LanguageSwitch next="/welcome" /></div></footer>
     </div>
   );
 }

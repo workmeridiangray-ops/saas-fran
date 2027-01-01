@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { asService } from "@/lib/db";
 import { requireStaff } from "@/lib/platform";
 import { markInvoicePaid, setCompanyStatus } from "../../actions";
+import { Access } from "../../support/Access";
 import { Field, FormCard } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
@@ -32,6 +33,7 @@ export default async function CompanyDetail({ params, searchParams }: { params: 
       <div className="grid gap-3 lg:grid-cols-2">
         <Panel title={tr("Subscription")}><p className="text-sm">{c.plan_id ? tr("{0} · {1} · period ends {2}", tr(titleCase(c.plan_id)), tr(titleCase(c.sub_status ?? "")), fmtDate(c.period_end)) : tr("No subscription")}</p>
           <dl className="mt-1 grid grid-cols-3 text-sm"><div><dt className="text-xs text-muted">{tr("Branches")}</dt><dd>{c.branches}</dd></div><div><dt className="text-xs text-muted">{tr("Users")}</dt><dd>{c.users}</dd></div><div><dt className="text-xs text-muted">{tr("Storage")}</dt><dd>{tr("{0} MB", (Number(c.storage) / 1_048_576).toFixed(1))}</dd></div></dl></Panel>
+        <Access companyId={id} staffId={staff.user.id} />
         {canAct && c.status !== "closed" && <FormCard title={c.status === "suspended" ? tr("Reactivate") : tr("Suspend")}><p className="text-sm text-muted">{tr("{0} Recorded in the audit log under your name.", c.status === "suspended" ? tr("Restores write access immediately.") : tr("The company becomes read-only. Its data stays safe and exportable."))}</p>
           <form action={setCompanyStatus} className="space-y-2"><input type="hidden" name="id" value={id} /><input type="hidden" name="to" value={c.status === "suspended" ? "active" : "suspended"} /><Field label={tr("Reason")} name="reason" required /><SubmitButton variant={c.status === "suspended" ? "primary" : "danger"} pending={tr("Saving…")}>{c.status === "suspended" ? tr("Reactivate company") : tr("Suspend company")}</SubmitButton></form></FormCard>}
       </div>

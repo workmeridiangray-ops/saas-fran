@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { asService, asUser } from "@/lib/db";
 import { activeWorkspaceId, requireUser, setWorkspace, type SessionUser } from "@/lib/auth/session";
@@ -20,6 +21,8 @@ export interface Ctx {
   branding: { colour: string | null; logo: number | null };
   favourites: { href: string; label: string }[];
   externalKind: "supplier" | "contractor" | "auditor" | null;
+  /** Set when platform support is looking at a customer's workspace: read-only, until this time. */
+  supportUntil: string | null;
   /** Company-chosen words for branch/task/ticket (configuration studio). Missing = use the default. */
   terms: Partial<Record<"branch" | "task" | "ticket", { singular: string; plural: string }>>;
   /** Role grants say yes (ignores record scope; the database enforces scope per row). Use for showing buttons and nav. */
@@ -32,7 +35,7 @@ interface Row {
   company_id: string; name: string; status: string; currency: string; timezone: string; operating_model: string; industry: string;
   brand_ids: string[]; region_ids: string[]; branch_ids: string[]; department_ids: string[]; approval_limit_minor: string | null;
   external_kind: "supplier" | "contractor" | "auditor" | null; supplier_id: string | null;
-  grants: Grant[][]; role_names: string[]; role_ids: string[]; modules: string[] | null; plan_id: string | null;
+  grants: Grant[][]; role_names: string[]; role_ids: string[]; modules: string[] | null; plan_id: string | null; support_until?: string;
 }
 
 const SQL = `
@@ -51,6 +54,17 @@ const SQL = `
    group by m.company_id, c.id, m.id, pv.modules, pv.plan_id
    order by c.name`;
 
+/** A customer's workspace, for support staff they have let in. View grants only; the database refuses writes as well. */
+const SUPPORT_SQL = `
+  select g.company_id, null external_kind, null supplier_id, c.name, c.status, c.currency, c.timezone, c.operating_model, c.industry,
+         '{}'::uuid[] brand_ids, '{}'::uuid[] region_ids, '{}'::uuid[] branch_ids, '{}'::uuid[] department_ids, null approval_limit_minor,
+         array['[{"resource":"*","actions":["view"]}]'::jsonb] grants, '{Support}'::text[] role_names, '{}'::uuid[] role_ids, pv.modules, pv.plan_id, g.expires_at support_until
+    from support_access_grants g join companies c on c.id = g.company_id left join lateral (select * from app.current_plan(c.id)) pv on true
+   where g.staff_user_id = $1 and g.company_id = $2 and g.ended_at is null and g.expires_at > now() and c.status <> 'closed' order by g.expires_at desc limit 1`;
+export async function supportWorkspace(userId: string, companyId: string) {
+  return asUser(userId, async (db) => (await db.one<Row>(SUPPORT_SQL, [userId, companyId])) ?? undefined);
+}
+
 export async function myWorkspaces(userId: string) {
   return asUser(userId, (db) => db.q<Row>(SQL, [userId]));
 }
@@ -58,9 +72,14 @@ export async function myWorkspaces(userId: string) {
 export async function requireCtx(): Promise<Ctx> {
   const user = await requireUser();
   const rows = await myWorkspaces(user.id);
-  if (rows.length === 0) redirect("/onboarding");
   const wanted = await activeWorkspaceId();
   let row = rows.find((r) => r.company_id === wanted);
+  if (!row && wanted) {
+    row = await supportWorkspace(user.id, wanted);
+    // Support looks, and changes nothing: whatever a page or a request tries to send is stopped here, before any code of its own runs.
+    if (row && !["GET", "HEAD"].includes((await headers()).get("x-nm-method") ?? "GET")) redirect(`/?err=${encodeURIComponent("You can look at this workspace, but not change it.")}`);
+  }
+  if (!row && rows.length === 0) redirect("/onboarding");
   if (!row) {
     if (rows.length === 1) row = rows[0]!;
     else redirect("/workspaces");
@@ -84,7 +103,7 @@ export async function requireCtx(): Promise<Ctx> {
   return {
     user, companyId: row.company_id,
     company: { name: row.name, status: row.status, currency: row.currency, timezone: row.timezone, operatingModel: row.operating_model, industry: row.industry },
-    membership, roleNames: row.role_names, modules: row.modules ?? [], planId: row.plan_id, unread, isPlatformStaff: !!staff, terms, recordTypes, branding: own.look ?? { colour: null, logo: null }, favourites: own.favourites, externalKind: row.external_kind,
+    membership, roleNames: row.role_names, modules: row.modules ?? [], planId: row.plan_id, unread, isPlatformStaff: !!staff, terms, recordTypes, branding: own.look ?? { colour: null, logo: null }, favourites: own.favourites, externalKind: row.external_kind, supportUntil: row.support_until ?? null,
     has: (a, r) => row!.status !== "suspended" || a === "view" || r === "billing" ? canRule(unscoped, a, r, { companyId: row!.company_id, ownerId: user.id }) : false,
     can: (a, r, t = {}) => canRule(membership, a, r, { companyId: row!.company_id, ...t }),
   };

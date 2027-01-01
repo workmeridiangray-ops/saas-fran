@@ -7,6 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 export function middleware(req: NextRequest) {
   const headers = new Headers(req.headers);
+  headers.set("x-nm-method", req.method);
   headers.set("x-nm-path", req.nextUrl.pathname + req.nextUrl.search);   // always overwritten: a client can't forge it
   return NextResponse.next({ request: { headers } });
 }

@@ -55,6 +55,11 @@ Permissions are `resource:action` from `lib/rules/permissions.ts`. A role is a b
 | Announcements | `/announcements` | send: `organisation:edit` | announcements | Whole company or chosen branches; outside people never see them |
 | Logo and colour | `/organisation/branding` | `organisation:configure` | company branding | A colour that can't be read is refused |
 | Notification settings, favourites | `/notifications/settings`, star in the top bar | any member | mutes, favourites | Private to you |
+| Get help | `/support`, `/support/[id]` | any member; access decisions need `users:configure` | help requests, messages, access requests and grants | Asks the platform team; the owner allows, declines or ends support's read-only access and sees when it was used |
+| Platform support | `/platform/support`, `/platform/support/[id]` | platform staff | the same | Queue by longest wait; asking for access needs a reason; opening a workspace is logged |
+| Add-ons & codes | `/platform/offers`; bought on `/billing` | platform super admin (codes: billing too); `billing:configure` | add-ons, company add-ons, codes | Limits rise at once; the days left in a month are charged once; the next invoice is previewed from the same calculation |
+| Demo requests, updates, status | `/platform/demos`, `/platform/news` | platform staff | demo requests, product updates, service notices | Updates can be written in both languages |
+| Public pages | `/features/[slug]`, `/industries/[slug]`, `/demo`, `/updates`, `/status` | anyone | published content only | The status page still answers when the database is down |
 | Equipment | `/assets/[id]` | `assets:*` | service schedules, jobs, time out of use | A job opens by itself a week before a service; a finished job can't change; disposing closes its jobs; on the calendar |
 | Learning paths, sessions | `/training/paths`, `/training/paths/[id]`, `/training/sessions`, `/training/sessions/new`, `/training/sessions/[id]` | `training:assign`; invited people see their own sessions | paths, people on them, sessions, attendance | Passing a course gives the next; attending can complete a course; attendance only once it has started |
 | Certificate | `/print/certificate/[id]` | the person, or `training:edit` over them | enrolment | Landscape page; says when it has expired |
@@ -87,4 +92,5 @@ See "In the brief, not built yet" and "What isn't built, and why" in the README.
 | 16 | Ageing, credit notes, disputes, month end, printable documents, supplier returns and performance | `tests/e2e/32-month-end-returns.mjs` |
 | 17 | People limited to one branch: training, documents, checklists, buying, leave and approvals at their branch only | `tests/e2e/33-branch-limited.mjs`, `tests/db/limited_staff.sql` |
 | 18 | Equipment upkeep, learning paths, certificates, sessions, staff records, joining and leaving | `tests/e2e/34-upkeep-training-staff.mjs`, `tests/db/maintenance_paths_staff.sql` |
+| 19 | Public pages, add-ons and codes, help requests, support access with consent | `tests/e2e/35-operator-tools.mjs`, `tests/db/operator_tools.sql` |
 | 12 | Every screen in Spanish | `tests/e2e/15-language.mjs`, `lib/i18n.test.ts` |

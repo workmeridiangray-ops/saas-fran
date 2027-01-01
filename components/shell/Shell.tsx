@@ -10,6 +10,8 @@ import { signOut } from "@/app/(auth)/actions";
 import { Density } from "@/components/ui/Density";
 import { FavouriteLinks, FavouriteStar } from "@/components/shell/Favourites";
 import { isAcceptableBrand, softBrand } from "@/lib/design/contrast";
+import { leaveWorkspace } from "@/app/platform/support/actions";
+import { fmtDateTime } from "@/lib/format";
 import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -83,6 +85,7 @@ export async function Shell({ ctx, children }: { ctx: Ctx; children: React.React
           <NavList ctx={ctx} />
           <div className="mt-auto space-y-0.5 border-t border-line pt-2">
             {ctx.isPlatformStaff && <Link href="/platform" className="flex min-h-touch items-center gap-1.5 rounded-md px-1.5 text-sm font-medium text-brand hover:bg-sunken"><UserCog aria-hidden size={16} />{tr("Platform admin")}</Link>}
+            {!ctx.externalKind && !ctx.supportUntil && <Link href="/support" className="flex min-h-touch items-center gap-1.5 rounded-md px-1.5 text-sm hover:bg-sunken"><LifeBuoy aria-hidden size={16} className="text-muted" />{tr("Get help")}</Link>}
             <Link href="/account" className="block truncate px-1.5 py-0.5 text-xs text-muted hover:underline">{ctx.user.displayName || ctx.user.email}</Link>
             <div className="px-0.5"><LanguageSwitch next="/" /></div>
             <form action={signOut}><button className="flex min-h-touch w-full items-center gap-1.5 rounded-md px-1.5 text-sm hover:bg-sunken"><LogOut aria-hidden size={16} className="text-muted" />{tr("Sign out")}</button></form>
@@ -100,6 +103,7 @@ export async function Shell({ ctx, children }: { ctx: Ctx; children: React.React
               <NavList ctx={ctx} />
               <div className="mt-2 border-t border-line pt-1">
                 <Link href="/workspaces" className="flex min-h-touch items-center rounded-md px-1.5 text-sm hover:bg-sunken">{tr("Switch workspace")}</Link>
+                {!ctx.externalKind && !ctx.supportUntil && <Link href="/support" className="flex min-h-touch items-center rounded-md px-1.5 text-sm hover:bg-sunken">{tr("Get help")}</Link>}
                 <Link href="/account" className="flex min-h-touch items-center rounded-md px-1.5 text-sm hover:bg-sunken">{tr("Your account")}</Link>
                 <form action={signOut}><button className="flex min-h-touch w-full items-center rounded-md px-1.5 text-sm hover:bg-sunken">{tr("Sign out")}</button></form>
               </div>
@@ -112,7 +116,7 @@ export async function Shell({ ctx, children }: { ctx: Ctx; children: React.React
             <input id="global-search" name="q" placeholder={tr("Search branches, tasks, tickets, documents")} className="min-h-touch w-full rounded-md border border-line bg-canvas pl-4 pr-1.5 text-sm placeholder:text-muted" />
           </form>
           <div className="ml-auto flex items-center gap-1.5">
-            {!ctx.externalKind && <FavouriteStar items={ctx.favourites} />}
+            {!ctx.externalKind && !ctx.supportUntil && <FavouriteStar items={ctx.favourites} />}
             <Density />
             <span title={tr("What you can see is limited to this scope")} className="hidden rounded-full border border-line bg-canvas px-1.5 py-0.5 text-xs text-muted md:inline">
               {tr("Scope: {0}", scoped ? tr("limited to your assignment") : tr("whole company"))}
@@ -123,7 +127,8 @@ export async function Shell({ ctx, children }: { ctx: Ctx; children: React.React
             </Link>
           </div>
         </div>
-        {banner && <div role="status" className={`px-3 py-1 text-sm ${banner.tone}`}>{tr(banner.text)} <Link href="/billing" className="font-semibold underline">{tr("Plan & billing")}</Link></div>}
+        {ctx.supportUntil && <div role="status" className="flex flex-wrap items-center gap-2 bg-warn-bg px-3 py-0.5 text-sm text-warn"><span>{tr("You are looking at a customer's workspace, read only, until {0}.", fmtDateTime(ctx.supportUntil))}</span><form action={leaveWorkspace}><button className="min-h-touch font-semibold underline">{tr("Leave")}</button></form></div>}
+        {banner && !ctx.supportUntil && <div role="status" className={`px-3 py-1 text-sm ${banner.tone}`}>{tr(banner.text)} <Link href="/billing" className="font-semibold underline">{tr("Plan & billing")}</Link></div>}
         <main id="main" className="mx-auto w-full max-w-[90rem] flex-1 p-2 pb-8 lg:p-3 lg:pb-8">{children}</main>
       </div>
     </div>

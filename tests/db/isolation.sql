@@ -116,10 +116,13 @@ select t.as_user(null);
 select t.as_user(:staff);
 select t.check('support has no access without a grant', (select count(*) from branches) = 0);
 select t.as_user(:alice);
-insert into support_access_grants(company_id, staff_user_id, granted_by, reason, expires_at)
-  values ('a0000000-0000-0000-0000-000000000001', :staff, :alice, 'Investigate sync failure', now() + interval '2 seconds');
-select t.denied('grant without a real reason',
+select t.denied('access starts with a request from support, not a row written by hand',
+  $$insert into support_access_grants(company_id, staff_user_id, granted_by, reason, expires_at) values ('a0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000a', 'Investigate sync failure', now() + interval '1 hour')$$);
+select t.as_user(null);
+select t.denied('access without a real reason',
   $$insert into support_access_grants(company_id, staff_user_id, granted_by, reason, expires_at) values ('a0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000a', 'x', now() + interval '1 hour')$$);
+insert into support_access_grants(company_id, staff_user_id, granted_by, reason, expires_at)   -- operator_tools.sql covers asking and allowing
+  values ('a0000000-0000-0000-0000-000000000001', :staff, :alice, 'Investigate sync failure', now() + interval '2 seconds');
 select t.as_user(:staff);
 select t.check('support can read while the grant is live', (select count(*) from branches) = 2);
 select t.check('support cannot write (RLS hides rows from updates)', t.affected($$update branches set name = 'support edit'$$) = 0);
