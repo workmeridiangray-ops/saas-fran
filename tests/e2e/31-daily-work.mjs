@@ -1,4 +1,4 @@
-import { BASE, addBranch, expect, fetchIn, inviteAndJoin, localDay, open, ownerWithCompany, q, step, summary, uniq } from "./helpers.mjs";
+import { BASE, addBranch, expect, fetchIn, inviteAndJoin, localDay, open, ownerWithCompany, q, step, summary, uniq, until } from "./helpers.mjs";
 
 console.log("Daily work: task order, board, calendar, handover, approval cover, branch details, logo and colour, notification choices, favourites");
 const { browser, page: owner, errors } = await open(); const co = `Daily Co ${Date.now()}`; let staff, deputy, cid, bid;
@@ -34,7 +34,7 @@ await step("hours, contacts and a target are kept on the branch", async () => {
 }, owner);
 await step("a pale colour is refused; a dark one and a logo show to everyone", async () => {
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"); await owner.goto(BASE + "/organisation"); await owner.getByRole("link", { name: "Logo and colour" }).click(); await owner.getByLabel("Use our own colour").check();
-  await owner.getByLabel("Colour", { exact: true }).fill("#f5d000"); await press(owner, "Save"); await owner.getByText(/too light to read/).waitFor(); await owner.getByLabel("Use our own colour").check(); await owner.getByLabel("Colour", { exact: true }).fill("#14532d"); await owner.getByLabel("Logo", { exact: true }).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png }); await press(owner, "Save"); await owner.getByAltText("Your current logo").waitFor();
+  await owner.getByLabel("Colour", { exact: true }).fill("#f5d000"); await press(owner, "Save"); await owner.getByText(/too light to read/).waitFor(); await until(() => owner.getByLabel("Use our own colour").isChecked(), "the tick wasn't put back after the error"); await owner.getByLabel("Colour", { exact: true }).fill("#14532d"); await owner.getByLabel("Logo", { exact: true }).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png }); await press(owner, "Save"); await owner.getByAltText("Your current logo").waitFor();
   const shade = await owner.getByRole("button", { name: "Save", exact: true }).evaluate((e) => getComputedStyle(e).backgroundColor); expect(shade === "rgb(20, 83, 45)", shade); await staff.goto(BASE + "/tasks"); const src = await staff.locator('aside img[src^="/api/logo/"]').getAttribute("src"); expect((await fetchIn(staff, src)).status === 200, "no logo"); expect((await fetch(BASE + src)).status === 404, "the logo is public");
 }, owner);
 await step("someone who mutes announcements isn't notified, but still sees them", async () => {
