@@ -3,7 +3,7 @@ import { asService } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
 import { randomToken } from "@/lib/auth/password";
-import { discover, SsoError, txtRecords } from "@/lib/auth/sso";
+import { discover, samlProvider, SsoError, txtRecords } from "@/lib/auth/sso";
 
 /** Only someone with full access may decide how the company signs in. */
 async function owner() { const ctx = await requireCtx(); if (!ctx.has("configure", "users")) fail("Only a company owner can change single sign-on."); return ctx; }
@@ -16,15 +16,33 @@ export async function saveConnection(f: FormData) {
     if (!issuer || !id) fail("Enter the issuer address and client ID from your identity provider.");
     try { await discover(issuer); } catch (e) { fail(e instanceof SsoError ? e.message : `We couldn't read that provider's configuration: ${(e as Error).message}.`); }
     await asService(async (db) => {
-      const cur = await db.one<{ id: string; issuer: string }>("select id, issuer from identity.sso_connections where company_id = $1", [ctx.companyId]);
+      const cur = await db.one<{ id: string; issuer: string; protocol: string }>("select id, issuer, protocol from identity.sso_connections where company_id = $1", [ctx.companyId]);
       if (!cur && !secret) fail("Enter the client secret.");
-      if (cur && cur.issuer !== issuer && !secret) fail("Changing the issuer needs the new client secret too.");
+      const other = !!cur && (cur.issuer !== issuer || cur.protocol !== "oidc");
+      if (other && !secret) fail("Changing the issuer needs the new client secret too.");
       if (!cur) await db.q("insert into identity.sso_connections(company_id, issuer, client_id, client_secret) values ($1,$2,$3,$4)", [ctx.companyId, issuer, id, secret]);
       else {
-        if (cur.issuer !== issuer) await db.q("delete from identity.sso_identities where connection_id = $1", [cur.id]);   // subjects only mean something to the provider that issued them
-        await db.q("update identity.sso_connections set issuer = $2, client_id = $3, client_secret = coalesce(nullif($4,''), client_secret), updated_at = now() where id = $1", [cur.id, issuer, id, secret]);
+        if (other) await forget(db, cur.id);
+        await db.q("update identity.sso_connections set protocol = 'oidc', saml_sso_url = null, saml_certs = null, issuer = $2, client_id = $3, client_secret = coalesce(nullif($4,''), client_secret), updated_at = now() where id = $1", [cur.id, issuer, id, secret]);
       }
       await audit(db, ctx.companyId, ctx.user.id, "connection saved");
+    });
+  });
+}
+/** Names only mean something to the provider that issued them, and a sign-in under way belongs to the old one. */
+const forget = async (db: { q: (s: string, p: unknown[]) => Promise<unknown> }, id: string) => { await db.q("delete from identity.sso_identities where connection_id = $1", [id]); await db.q("delete from identity.sso_logins where connection_id = $1", [id]); };
+export async function saveSaml(f: FormData) {
+  return go("Connection saved. Verify a domain next.", async () => {
+    const ctx = await owner(), source = str(f, "metadata_url") || str(f, "metadata"); if (!source) fail("Paste your provider's metadata, or give the address it's published at.");
+    let p!: Awaited<ReturnType<typeof samlProvider>>; try { p = await samlProvider(source); } catch (e) { fail((e as Error).message); }
+    await asService(async (db) => {
+      const cur = await db.one<{ id: string; issuer: string; protocol: string }>("select id, issuer, protocol from identity.sso_connections where company_id = $1", [ctx.companyId]);
+      if (!cur) await db.q("insert into identity.sso_connections(company_id, protocol, issuer, saml_sso_url, saml_certs) values ($1,'saml',$2,$3,$4)", [ctx.companyId, p.entityId, p.ssoUrl, p.certs]);
+      else {
+        if (cur.issuer !== p.entityId || cur.protocol !== "saml") await forget(db, cur.id);
+        await db.q("update identity.sso_connections set protocol = 'saml', client_id = null, client_secret = null, issuer = $2, saml_sso_url = $3, saml_certs = $4, updated_at = now() where id = $1", [cur.id, p.entityId, p.ssoUrl, p.certs]);
+      }
+      await audit(db, ctx.companyId, ctx.user.id, "SAML connection saved");
     });
   });
 }

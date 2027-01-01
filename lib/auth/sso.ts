@@ -3,18 +3,28 @@ import { asService } from "@/lib/db";
 import { env } from "@/lib/env";
 import { assertPublicHost } from "@/lib/integrations/security";
 import { hashPassword, randomToken, sha256 } from "./password";
+import { peek, readMetadata, readResponse, requestUrl, SamlError, type SamlClaims, type SamlProvider } from "./saml";
 import { claimedEmail, pkceChallenge, randomValue, verifyIdToken, type Discovery, type Jwk } from "./oidc";
 
 export const callbackUrl = () => `${env().APP_URL}/api/auth/sso/callback`;
+/** SAML addresses. One pair serves every company: the connection is found by the sign-in being answered, never by the answer. */
+export const samlEntityId = () => `${env().APP_URL}/api/auth/saml/metadata`;
+export const samlAcsUrl = () => `${env().APP_URL}/api/auth/saml/acs`;
 export const domainOf = (email: string) => email.trim().toLowerCase().split("@")[1] ?? "";
 /** A sign-in problem whose message is safe to show. */
 export class SsoError extends Error {}
 
-async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
+async function getText(url: string, init?: RequestInit): Promise<string> {
   await assertPublicHost(url);
   const r = await fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(10_000) });
   const text = await r.text(); if (!r.ok || text.length > 1_000_000) throw new Error(`${new URL(url).host} answered ${r.status}`);
-  return JSON.parse(text) as T;
+  return text;
+}
+const getJson = async <T>(url: string, init?: RequestInit) => JSON.parse(await getText(url, init)) as T;
+/** A SAML provider's settings, from the metadata itself or from the address it's published at. */
+export async function samlProvider(source: string): Promise<SamlProvider> {
+  try { return readMetadata(/^https?:\/\//i.test(source) ? await getText(source) : source, process.env.WEBHOOK_ALLOW_PRIVATE === "1"); }
+  catch (e) { throw new SsoError(e instanceof SamlError ? e.message : `We couldn't read that metadata: ${(e as Error).message}.`); }
 }
 export async function discover(issuer: string): Promise<Discovery> {
   const d = await getJson<Discovery>(`${issuer.replace(/\/$/, "")}/.well-known/openid-configuration`);
@@ -30,21 +40,24 @@ export async function txtRecords(domain: string): Promise<string[]> {
 }
 
 export async function beginLogin(email: string, next: string): Promise<{ url: string; state: string } | null> {
-  const c = await asService((db) => db.one<{ id: string; issuer: string; client_id: string }>(
-    "select c.id, c.issuer, c.client_id from identity.sso_domains d join identity.sso_connections c on c.id = d.connection_id join companies co on co.id = c.company_id and co.status <> 'closed' where c.enabled and d.verified_at is not null and d.domain = $1", [domainOf(email)]));
+  const c = await asService((db) => db.one<{ id: string; protocol: string; issuer: string; client_id: string; saml_sso_url: string; saml_certs: string[] }>(
+    "select c.id, c.protocol, c.issuer, c.client_id, c.saml_sso_url, c.saml_certs from identity.sso_domains d join identity.sso_connections c on c.id = d.connection_id join companies co on co.id = c.company_id and co.status <> 'closed' where c.enabled and d.verified_at is not null and d.domain = $1", [domainOf(email)]));
   if (!c) return null;
-  const d = await discover(c.issuer); const state = randomValue(), nonce = randomValue(), verifier = randomValue();
+  const saml = c.protocol === "saml", state = randomValue(), nonce = saml ? `_${randomValue()}` : randomValue(), verifier = randomValue();   // for SAML the nonce is the request's ID
+  const d = saml ? null : await discover(c.issuer);
   await asService(async (db) => { await db.q("delete from identity.sso_logins where expires_at < now()"); await db.q("insert into identity.sso_logins(state_hash, connection_id, nonce, verifier, next) values ($1,$2,$3,$4,$5)", [sha256(state), c.id, nonce, verifier, next]); });
+  if (!d) return { url: await requestUrl({ entityId: c.issuer, ssoUrl: c.saml_sso_url, certs: c.saml_certs }, samlEntityId(), samlAcsUrl(), nonce, state), state };
   const u = new URL(d.authorization_endpoint);
   for (const [k, v] of Object.entries({ response_type: "code", client_id: c.client_id, redirect_uri: callbackUrl(), scope: "openid email profile", state, nonce, code_challenge: pkceChallenge(verifier), code_challenge_method: "S256", login_hint: email })) u.searchParams.set(k, v);
   return { url: u.toString(), state };
 }
 
-export async function finishLogin(state: string, code: string): Promise<{ userId: string; companyId: string | null; needs2fa: boolean; next: string }> {
+const STALE = "That sign-in took too long or was already used. Start again.";
+export async function finishLogin(state: string, code: string): Promise<Admitted> {
   const l = await asService((db) => db.one<{ connection_id: string; nonce: string; verifier: string; next: string; company_id: string; issuer: string; client_id: string; client_secret: string; default_role_id: string | null }>(
     `with used as (delete from identity.sso_logins where state_hash = $1 and expires_at > now() returning *)
-     select u.connection_id, u.nonce, u.verifier, u.next, c.company_id, c.issuer, c.client_id, c.client_secret, c.default_role_id from used u join identity.sso_connections c on c.id = u.connection_id and c.enabled`, [sha256(state)]));
-  if (!l) throw new SsoError("That sign-in took too long or was already used. Start again.");
+     select u.connection_id, u.nonce, u.verifier, u.next, c.company_id, c.issuer, c.client_id, c.client_secret, c.default_role_id from used u join identity.sso_connections c on c.id = u.connection_id and c.enabled and c.protocol = 'oidc'`, [sha256(state)]));
+  if (!l) throw new SsoError(STALE);
   const d = await discover(l.issuer);
   const basic = !d.token_endpoint_auth_methods_supported || d.token_endpoint_auth_methods_supported.includes("client_secret_basic");
   const form = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: callbackUrl(), code_verifier: l.verifier });
@@ -55,7 +68,45 @@ export async function finishLogin(state: string, code: string): Promise<{ userId
   if (!tok.id_token) throw new Error("the provider returned no ID token");
   const claims = verifyIdToken(tok.id_token, (await getJson<{ keys: Jwk[] }>(d.jwks_uri)).keys, { issuer: l.issuer, clientId: l.client_id, nonce: l.nonce });
   const email = claimedEmail(claims); if (!email) throw new SsoError("Your identity provider didn't confirm an email address for you. Ask your administrator to share it with this app.");
-  const unusable = await hashPassword(randomToken());
+  return admit(l, { sub: claims.sub, email, name: claims.name }, l.next);
+}
+
+/**
+ * The provider's page makes the browser post its answer here. Our cookie doesn't come along on a post from another site, so this
+ * only records what was proved and returns a ticket. Whoever started the sign-in holds the cookie; whoever was vouched for holds
+ * the ticket. Only a browser with both gets in, so nobody can start a sign-in and have someone else complete it for them.
+ */
+export async function receiveSaml(state: string, response: string): Promise<string> {
+  const l = await asService((db) => db.one<{ nonce: string; issuer: string; saml_sso_url: string; saml_certs: string[] }>(
+    "select u.nonce, c.issuer, c.saml_sso_url, c.saml_certs from identity.sso_logins u join identity.sso_connections c on c.id = u.connection_id and c.enabled and c.protocol = 'saml' where u.state_hash = $1 and u.expires_at > now() and u.claims is null", [sha256(state)]));
+  if (!l) throw new SsoError(STALE);
+  let claims: SamlClaims;
+  try { claims = await readResponse(response, { entityId: l.issuer, ssoUrl: l.saml_sso_url, certs: l.saml_certs }, samlEntityId(), samlAcsUrl(), l.nonce); }
+  catch (e) { if (e instanceof SamlError) throw new SsoError(e.message); throw e; }
+  const ticket = randomValue();
+  const kept = await asService((db) => db.one("update identity.sso_logins set claims = $2, ticket_hash = $3, expires_at = now() + interval '2 minutes' where state_hash = $1 and claims is null returning 1", [sha256(state), JSON.stringify(claims), sha256(ticket)]));
+  if (!kept) throw new SsoError(STALE);
+  return ticket;
+}
+export async function finishSaml(state: string, ticket: string): Promise<Admitted> {
+  const l = await asService((db) => db.one<Connection & { claims: SamlClaims; next: string }>(
+    `with used as (delete from identity.sso_logins where state_hash = $1 and ticket_hash = $2 and expires_at > now() returning *)
+     select u.connection_id, u.claims, u.next, c.company_id, c.default_role_id from used u join identity.sso_connections c on c.id = u.connection_id and c.enabled and c.protocol = 'saml'`, [sha256(state), sha256(ticket)]));
+  if (!l) throw new SsoError(STALE);
+  return admit(l, l.claims, l.next);
+}
+/** Opened from a tile on the provider's own page: nobody here asked for that answer, so it isn't used. A normal sign-in starts instead. */
+export async function beginFromTile(response: string): Promise<{ url: string; state: string } | null> {
+  const p = peek(response); if (!p.issuer || p.answersARequest) return null;
+  const d = await asService((db) => db.q<{ connection_id: string; domain: string }>("select distinct on (c.id) c.id connection_id, d.domain from identity.sso_connections c join identity.sso_domains d on d.connection_id = c.id and d.verified_at is not null where c.protocol = 'saml' and c.enabled and c.issuer = $1 order by c.id, d.domain limit 2", [p.issuer]));
+  return d.length === 1 ? beginLogin(`anyone@${d[0]!.domain}`, "/") : null;
+}
+
+interface Connection { connection_id: string; company_id: string; default_role_id: string | null }
+export interface Admitted { userId: string; companyId: string | null; needs2fa: boolean; next: string }
+/** Who may come in once a provider has vouched for them. The same rules for every kind of provider. */
+async function admit(l: Connection, claims: { sub: string; email: string; name?: string }, next: string): Promise<Admitted> {
+  const unusable = await hashPassword(randomToken()), email = claims.email;
 
   const out = await asService(async (db) => {
     // The provider only speaks for domains this company proved it controls.
@@ -79,5 +130,5 @@ export async function finishLogin(state: string, code: string): Promise<{ userId
     return { userId: u.id, companyId: member || !invited ? l.company_id : null, needs2fa: u.totp_enabled };
   });
   if ("error" in out) throw new SsoError(out.error!);
-  return { ...out, next: l.next };
+  return { ...out, next };
 }
