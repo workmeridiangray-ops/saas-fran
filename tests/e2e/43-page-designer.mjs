@@ -59,5 +59,8 @@ await step("a record's screen can be laid out, fields can't be lost, and new one
   await owner.getByLabel("Title").fill("First"); await owner.getByLabel(/^Contact/).fill("Ana"); await owner.getByLabel("Outcome").fill("Good"); await btn(owner, "Save").click(); await owner.getByRole("heading", { name: "First" }).waitFor(); await owner.getByRole("heading", { name: "Who and why" }).waitFor(); expect(await owner.getByLabel("Outcome").inputValue() === "Good", "a value was lost");
   const tid = (await q("select id from record_types where company_id = $1", [cid]))[0].id; await owner.goto(`${BASE}/studio/types/${tid}/layout-editor`); await btn(owner, "Back to the standard layout").click(); await said(owner, "Back to the standard layout."); await owner.goto(BASE + "/records/visits/new"); await said(owner, "Additional details");
 }, owner);
+await step("the set-up history shows who changed the page", async () => {
+  await owner.goto(BASE + "/studio/history?about=company_pages"); const row = owner.getByRole("row").filter({ hasText: "Welcome" }); await row.first().waitFor(); const text = await row.allInnerTexts(); expect(text.some((x) => x.includes("Created")) && text.some((x) => x.includes("Changed")) && text.every((x) => x.includes("Pia Owner")), text.join(" / "));
+}, owner);
 await step("no browser errors", async () => expect(errors.length === 0, errors.join(" | ")));
 await browser.close(); process.exit(summary() ? 1 : 0);
