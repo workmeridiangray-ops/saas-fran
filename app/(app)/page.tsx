@@ -71,7 +71,7 @@ export default async function CommandCentre({ searchParams }: { searchParams: Pr
           <ul className="divide-y divide-line">{d.news.map((a) => <li key={a.id} className="py-1"><p className="text-sm font-medium">{a.title}</p>{a.body && <p className="line-clamp-3 whitespace-pre-line text-sm text-muted">{a.body}</p>}</li>)}</ul>
         </Panel>
       )}
-      {(firstUse || d.people <= 1) && (
+      {!ctx.company.isSample && (firstUse || d.people <= 1) && (
         <Panel title={tr("Getting started")} className="mb-3 max-w-prose">
           <ol className="space-y-1">
             {steps.map((s, i) => (

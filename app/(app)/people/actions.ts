@@ -2,6 +2,7 @@
 import { asService, asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
+import { sendInvitation } from "@/lib/invitations";
 import { issueToken } from "@/lib/auth/tokens";
 import { link, sendMail } from "@/lib/mail";
 import { ACTIONS, RESOURCES } from "@/lib/rules/permissions";
@@ -21,8 +22,7 @@ export async function inviteMember(f: FormData) {
       await db.q("update invitations set status = 'expired' where company_id = $1 and email = $2 and status = 'pending' and expires_at < now()", [ctx.companyId, email]);
       return (await db.one<{ id: string }>("insert into invitations(company_id, email, role_id, branch_ids, brand_ids, region_ids, invited_by) values ($1,$2,$3,$4,$5,$6,$7) returning id", [ctx.companyId, email, roleId, branches, brands, regions, ctx.user.id]))!.id;
     });
-    const token = await issueToken("invitation", null, "7 days", { invitation_id: inv, company_id: ctx.companyId });
-    await sendMail(email, (tr) => [tr("You're invited to {0}", ctx.company.name), tr("{0} invited you to join {1}.\n\nAccept the invitation: {2}\n\nThis link works for 7 days.", ctx.user.displayName || ctx.user.email, ctx.company.name, link(`/invite/${token}`))]);
+    await sendInvitation(ctx, inv, email);
   });
 }
 

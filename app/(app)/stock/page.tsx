@@ -8,7 +8,7 @@ import { branchOptions } from "@/lib/data/pickers";
 import { Field, FormCard, Select } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
-import { PageHeader, StateMessage, Status, TableWrap, Td, Th } from "@/components/ui";
+import { ButtonLink, PageHeader, StateMessage, Status, TableWrap, Td, Th } from "@/components/ui";
 import { fmtDateTime, titleCase } from "@/lib/format";
 
 export const generateMetadata = pageTitle("Stock");
@@ -33,7 +33,7 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
   const tabLink = (k: string, l: string) => <Link key={k} href={`/stock?tab=${k}${branch ? `&branch=${branch}` : ""}`} aria-current={tab === k ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${tab === k ? "border-brand bg-brand-soft font-medium" : "border-line bg-surface hover:bg-sunken"}`}>{l}</Link>;
   return (
     <>
-      <PageHeader title={tr("Stock")} description={tr("What each branch holds, from goods received, use, wastage, transfers and counts. The level is always the sum of what was recorded, and it can't go below zero.")} />
+      <PageHeader title={tr("Stock")} description={tr("What each branch holds, from goods received, use, wastage, transfers and counts. The level is always the sum of what was recorded, and it can't go below zero.")} actions={ctx.has("create", "inventory") ? <ButtonLink href="/import?kind=counts">{tr("Import counts")}</ButtonLink> : undefined} />
       <Flash ok={ok} err={err} />
       <form className="mb-2 flex flex-wrap items-end gap-1.5" role="search" aria-label={tr("Choose branch")}><input type="hidden" name="tab" value={tab} />
         <Select label={tr("Branch")} name="branch" defaultValue={branch} placeholder={tr("All branches")} options={brOpts} /><button className="inline-flex min-h-touch items-center rounded-md border border-line-strong bg-surface px-3 text-sm font-medium">{tr("Show")}</button></form>

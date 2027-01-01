@@ -10,6 +10,7 @@ import { signOut } from "@/app/(auth)/actions";
 import { Density } from "@/components/ui/Density";
 import { FavouriteLinks, FavouriteStar } from "@/components/shell/Favourites";
 import { isAcceptableBrand, softBrand } from "@/lib/design/contrast";
+import { deleteSample } from "@/app/onboarding/actions";
 import { leaveWorkspace } from "@/app/platform/support/actions";
 import { fmtDateTime } from "@/lib/format";
 import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
@@ -68,7 +69,7 @@ export async function Shell({ ctx, children }: { ctx: Ctx; children: React.React
   const colour = ctx.branding.colour && isAcceptableBrand(ctx.branding.colour) ? ctx.branding.colour : null;
   // eslint-disable-next-line @next/next/no-img-element
   const logo = ctx.branding.logo ? <img src={`/api/logo/${ctx.companyId}?v=${ctx.branding.logo}`} alt="" className="h-4 w-auto max-w-[8rem] shrink-0 object-contain" /> : null;
-  const banner = STATUS_BANNER[ctx.company.status];
+  const banner = ctx.company.isSample ? undefined : STATUS_BANNER[ctx.company.status];
   const scope = ctx.membership.scope;
   const scoped = [scope.branchIds, scope.regionIds, scope.brandIds].some((a) => a && a.length > 0);
   return (
@@ -128,6 +129,9 @@ export async function Shell({ ctx, children }: { ctx: Ctx; children: React.React
           </div>
         </div>
         {ctx.supportUntil && <div role="status" className="flex flex-wrap items-center gap-2 bg-warn-bg px-3 py-0.5 text-sm text-warn"><span>{tr("You are looking at a customer's workspace, read only, until {0}.", fmtDateTime(ctx.supportUntil))}</span><form action={leaveWorkspace}><button className="min-h-touch font-semibold underline">{tr("Leave")}</button></form></div>}
+        {ctx.company.isSample && !ctx.supportUntil && <div role="status" className="flex flex-wrap items-center gap-x-2 bg-info-bg px-3 py-0.5 text-sm text-info"><span>{tr("Sample workspace with made-up data, only yours and never invoiced.")}</span>
+          <Link href="/onboarding" className="inline-flex min-h-touch items-center font-semibold underline">{tr("Create your own workspace")}</Link>
+          <details><summary className="flex min-h-touch cursor-pointer items-center font-semibold underline">{tr("Delete the sample")}</summary><form action={deleteSample} className="pb-1"><input type="hidden" name="id" value={ctx.companyId} /><span>{tr("Everything in it goes at once and can't be brought back.")} </span><button className="min-h-touch font-semibold underline">{tr("Delete it now")}</button></form></details></div>}
         {banner && !ctx.supportUntil && <div role="status" className={`px-3 py-1 text-sm ${banner.tone}`}>{tr(banner.text)} <Link href="/billing" className="font-semibold underline">{tr("Plan & billing")}</Link></div>}
         <main id="main" className="mx-auto w-full max-w-[90rem] flex-1 p-2 pb-8 lg:p-3 lg:pb-8">{children}</main>
       </div>

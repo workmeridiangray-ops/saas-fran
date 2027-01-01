@@ -11,7 +11,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   await loadLocale();
   const { ok, err } = await searchParams;
   const d = await asService(async (db) => ({
-    byStatus: await db.q<{ status: string; n: string }>("select status, count(*) n from companies group by status order by status"),
+    byStatus: await db.q<{ status: string; n: string }>("select status, count(*) n from companies where not is_sample_data group by status order by status"),
     mrr: Number((await db.one<{ m: string }>("select coalesce(sum(v.monthly_price_minor),0) m from subscriptions s join plan_versions v on v.plan_id = s.plan_id and v.version = s.plan_version where s.status = 'active'"))!.m),
     open: await db.one<{ n: string; total: string }>("select count(*) n, coalesce(sum(amount_minor),0) total from platform_invoices where status = 'open'"),
     overdue: Number((await db.one<{ n: string }>("select count(*) n from platform_invoices where status = 'open' and due_at < now()"))!.n),

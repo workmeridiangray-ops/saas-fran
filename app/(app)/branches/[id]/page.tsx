@@ -12,6 +12,7 @@ import { ButtonLink, PageHeader, Panel, Status, TableWrap, Td, Th, type Tone } f
 import { BRANCH_LABEL, nextBranchStates, type BranchStatus } from "@/lib/rules/branch-lifecycle";
 import { fmtDateTime } from "@/lib/format";
 import { BranchExtras } from "./BranchExtras";
+import { Position } from "../Position";
 import { loadFields } from "@/lib/studio";
 import { CustomFields } from "@/components/studio/CustomFields";
 import { isVisible, showValue, type CustomValues } from "@/lib/rules/studio";
@@ -24,7 +25,7 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
   const { id } = await params; const { ok, err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
-    const b = await db.one<{ id: string; name: string; code: string; status: BranchStatus; ownership: string; timezone: string; address: { line1?: string; phone?: string }; brand_id: string | null; region_id: string | null; legal_entity_id: string | null; partner: string | null; created_at: string; custom: CustomValues }>(
+    const b = await db.one<{ id: string; name: string; code: string; status: BranchStatus; ownership: string; timezone: string; address: { line1?: string; phone?: string }; brand_id: string | null; region_id: string | null; legal_entity_id: string | null; partner: string | null; created_at: string; custom: CustomValues; latitude: string | null; longitude: string | null }>(
       "select b.*, p.name partner from branches b left join franchise_partners p on p.id = b.partner_id where b.id = $1", [id]);
     if (!b) return null;
     return {
@@ -65,7 +66,7 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
                 <Select label={tr("Legal entity")} name="legal_entity_id" options={pick(d.entities)} placeholder={tr("None")} defaultValue={b.legal_entity_id ?? ""} />
                 <Field label={tr("Time zone")} name="timezone" defaultValue={b.timezone} />
               </div>
-              <Field label={tr("Address")} name="address" defaultValue={b.address.line1 ?? ""} /><Field label={tr("Phone")} name="phone" type="tel" defaultValue={b.address.phone ?? ""} />
+              <Field label={tr("Address")} name="address" defaultValue={b.address.line1 ?? ""} /><Field label={tr("Phone")} name="phone" type="tel" defaultValue={b.address.phone ?? ""} /><Position latitude={b.latitude} longitude={b.longitude} />
               <CustomFields defs={d.defs} values={b.custom} />
               <SubmitButton>{tr("Save changes")}</SubmitButton>
             </form>

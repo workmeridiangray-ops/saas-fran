@@ -4,6 +4,7 @@ import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { guard } from "@/lib/guard";
 import { createBranch } from "../actions";
+import { Position } from "../Position";
 import { Field, FormCard, Select } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
@@ -47,7 +48,7 @@ export default async function NewBranch({ searchParams }: { searchParams: Promis
             </div>
           )}
           <Field label={tr("Time zone")} name="timezone" defaultValue={ctx.company.timezone} hint={tr("Task and checklist deadlines use this zone.")} />
-          <Field label={tr("Address")} name="address" /><Field label={tr("Phone")} name="phone" type="tel" />
+          <Field label={tr("Address")} name="address" /><Field label={tr("Phone")} name="phone" type="tel" /><Position />
           <CustomFields defs={o.defs} />
           <div className="flex gap-1"><SubmitButton pending={tr("Adding…")}>{tr("Add branch")}</SubmitButton><Link href="/branches" className="inline-flex min-h-touch items-center px-2 text-sm font-medium text-brand">{tr("Cancel")}</Link></div>
         </form>

@@ -46,7 +46,7 @@ Permissions are `resource:action` from `lib/rules/permissions.ts`. A role is a b
 | Payroll | `/payroll`, `/payroll/[id]` | `people:sensitive` | pay rates, pay runs, lines, adjustments | Stops at gross pay; the preparer can't approve; a day is never paid twice; paid time is locked |
 | Quotes and supplier invoices | `/purchasing/quotes/new`, `/purchasing/quotes/[id]`, `/purchasing?tab=invoices` | `purchasing:*` | quotes, supplier invoices | Suppliers never see each other's prices; an invoice is checked against what was ordered |
 | Public pages | `/welcome`, `/pricing`, `/help` | anyone | plans on sale | Prices come from the live plans; a first visit to `/` lands here |
-| Import | `/import?kind=branches\|suppliers\|items` | `branches:create`, `purchasing:create` | branches, suppliers, catalogue | Checked before anything is saved; all rows or none; English or Spanish column names; the same file twice adds nothing |
+| Import | `/import?kind=branches\|people\|suppliers\|items\|counts\|sales` | `create` on each area (`users`, `branches`, `purchasing`, `inventory`, `sales`) | branches, invitations, suppliers, catalogue, stock counts, sales | People are invited by email and count towards the plan; checked before anything is saved; all rows or none; English or Spanish column names; the same file twice adds nothing |
 | Repeating tasks | `/tasks/repeating` | `tasks:*` | task schedules | One task per day it's due, in the branch's time zone; after an outage only the latest; a closed branch stops its schedule |
 | Board and calendar | `/tasks?view=board`, `/calendar` | `tasks:view` | tasks and everything with a date | Cards move with buttons; each item on its day at the branch |
 | Task order | on `/tasks/[id]` | `tasks:edit` | task needs | A waiting task can't be finished first; no circles; the next person is told |
@@ -60,6 +60,9 @@ Permissions are `resource:action` from `lib/rules/permissions.ts`. A role is a b
 | Add-ons & codes | `/platform/offers`; bought on `/billing` | platform super admin (codes: billing too); `billing:configure` | add-ons, company add-ons, codes | Limits rise at once; the days left in a month are charged once; the next invoice is previewed from the same calculation |
 | Demo requests, updates, status | `/platform/demos`, `/platform/news` | platform staff | demo requests, product updates, service notices | Updates can be written in both languages |
 | Public pages | `/features/[slug]`, `/industries/[slug]`, `/demo`, `/updates`, `/status` | anyone | published content only | The status page still answers when the database is down |
+| Customer feedback | `/surveys`, `/surveys/new`, `/surveys/[id]`, poster `/print/feedback/[id]`, public `/feedback/[link]` | `marketing:*` by branch; customers need no account | surveys, links, answers | Questions are fixed once open; a low score tells that branch's manager at once; contact details can be deleted when it's dealt with |
+| Branch map | `/branches/map` | `branches:view` | branch positions | Drawn on our own server from country outlines; neighbours share a pin until you zoom in; the same branches are in a list |
+| Sample workspace | button on `/onboarding` | any signed-in person | a full company of made-up data | One each; nobody can be invited; never invoiced; deleted on request or after the trial |
 | Equipment | `/assets/[id]` | `assets:*` | service schedules, jobs, time out of use | A job opens by itself a week before a service; a finished job can't change; disposing closes its jobs; on the calendar |
 | Learning paths, sessions | `/training/paths`, `/training/paths/[id]`, `/training/sessions`, `/training/sessions/new`, `/training/sessions/[id]` | `training:assign`; invited people see their own sessions | paths, people on them, sessions, attendance | Passing a course gives the next; attending can complete a course; attendance only once it has started |
 | Certificate | `/print/certificate/[id]` | the person, or `training:edit` over them | enrolment | Landscape page; says when it has expired |
@@ -93,4 +96,5 @@ See "In the brief, not built yet" and "What isn't built, and why" in the README.
 | 17 | People limited to one branch: training, documents, checklists, buying, leave and approvals at their branch only | `tests/e2e/33-branch-limited.mjs`, `tests/db/limited_staff.sql` |
 | 18 | Equipment upkeep, learning paths, certificates, sessions, staff records, joining and leaving | `tests/e2e/34-upkeep-training-staff.mjs`, `tests/db/maintenance_paths_staff.sql` |
 | 19 | Public pages, add-ons and codes, help requests, support access with consent | `tests/e2e/35-operator-tools.mjs`, `tests/db/operator_tools.sql` |
+| 20 | Customer feedback, branch map, sample workspace, importing people, counts and sales | `tests/e2e/36-feedback-map-sample.mjs`, `tests/db/feedback_sample.sql` |
 | 12 | Every screen in Spanish | `tests/e2e/15-language.mjs`, `lib/i18n.test.ts` |

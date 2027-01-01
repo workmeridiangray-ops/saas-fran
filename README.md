@@ -8,7 +8,7 @@ Scope and design direction: [`docs/project-brief.md`](docs/project-brief.md) · 
 **Working and tested end to end** against a real database:
 
 - **Accounts:** sign-up with email confirmation, lockout, two-factor (TOTP + recovery codes), password reset, sessions, invitations, single sign-on (OpenID Connect) with verified domains and an optional "required" mode.
-- **Company set-up:** workspaces, onboarding with a 14-day trial, branches with opening hours, contacts, sales targets and a closure review, organisation, your own logo and colour, announcements, spreadsheet import, people, custom roles, access by region, brand and branch.
+- **Company set-up:** workspaces, onboarding with a 14-day trial, branches with opening hours, contacts, sales targets and a closure review, organisation, your own logo and colour, announcements, a branch map, spreadsheet import (branches, people, suppliers, items, stock counts, past sales), a sample workspace to explore, people, custom roles, access by region, brand and branch.
 - **Daily work:** tasks (one-off, repeating, or waiting for another task) as a list, board or calendar; checklists with review; shift handover notes; approvals with multi-step routing and cover while someone is away; tickets with SLAs and escalation, SOPs with acknowledgements, assets and licences, saved table views.
 - **Equipment:** service schedules that open their own job a week ahead, repairs with contractor and cost, time out of use, manuals and receipts.
 - **Training:** courses with quizzes and expiry, learning paths that give the next course when one is passed, sessions with attendance, printable certificates.
@@ -18,6 +18,7 @@ Scope and design direction: [`docs/project-brief.md`](docs/project-brief.md) · 
 - **Outside people:** portals for suppliers (orders, delivery dates, invoices, quotes, files), contractors (tasks, quotes) and auditors (inspections).
 - **People and pay:** staff records (job, emergency contact, private details and documents, each seen only by those who should), joining and leaving checklists, rosters, leave, a time clock (in the app or from a terminal by staff number), pay rates, and pay runs up to gross pay with a second person approving and a CSV for your payroll provider.
 - **Campaigns:** a central brief with deadlines and assets, each branch's opt-in, local changes with approval, budget and results.
+- **Customer feedback:** surveys with a link and a QR poster for each branch, results by branch, and low scores sent to the branch manager to deal with.
 - **Industry tools:** food safety, print jobs, printers, returns, product notices, training batches and service jobs.
 - **Your own set-up:** custom fields (with sections and "show only if" rules), renamed terms, your own record types with a status flow, links between records and actions when a status changes.
 - **Reports:** a builder over eleven areas plus your own record types, grouping with a chart, saved and scheduled reports, CSV exports with a log.
@@ -72,9 +73,7 @@ The brief lists several hundred screens. The core workflows above are complete, 
 
 | Area | Not built |
 |---|---|
-| Getting data in | A sample-data workspace; importing people, stock counts and past sales. (Branches, suppliers and catalogue items can be imported.) |
-| Branches | A map of all branches (each address opens in OpenStreetMap). |
-| Customers | Surveys and feedback. |
+| Screen by screen | The brief's screen list is being checked line by line against the app. Until that is finished, don't assume every screen in the brief exists. |
 
 ## What isn't built, and why
 None of these is half-wired: there is no screen or setting for them.
@@ -95,6 +94,7 @@ None of these is half-wired: there is no screen or setting for them.
 - **Spanish was written with the software and has not been reviewed by a native speaker.** Have billing, legal and error wording checked before Spanish-speaking customers use it. Column headings in CSV files stay in English so that spreadsheets and imports keep working. Starter checklists are written in the language the company was created in.
 - Offline mode covers inspections only, and was tested in Chromium. Try it on the phones and tablets your inspectors use.
 - Industry tools, campaigns and payroll follow the brief; no customer in those industries has used them yet.
+- The branch map shows country outlines without streets, and positions are typed in, imported or read from the device. Nothing looks up an address.
 - Files are stored in Postgres (5 MB limit each). For heavy media use, move them to object storage.
 - Realtime updates aren't implemented; pages show fresh data on load or after an action.
 - Access can be limited by **region** (including the regions beneath it), **brand** and **branch**. A person must match every group you tick. Records that don't belong to a branch (company-wide tasks, for example) are invisible to anyone scoped below the whole company.

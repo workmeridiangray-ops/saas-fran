@@ -1,6 +1,6 @@
 import { loadLocale, pageTitle, tr } from "@/lib/t";
 import { requireUser } from "@/lib/auth/session";
-import { createCompany } from "./actions";
+import { createCompany, openSample } from "./actions";
 import { Field, FormCard, Select } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
@@ -32,6 +32,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
           <SubmitButton className="w-full" pending={tr("Creating…")}>{tr("Create workspace")}</SubmitButton>
         </form>
       </FormCard>
+      <form action={openSample} className="rounded-lg border border-line bg-surface p-3 text-sm"><h2 className="text-base font-semibold">{tr("Just looking?")}</h2><p className="mb-1.5 mt-0.5 text-muted">{tr("Open a sample workspace with five branches, tasks, inspections, stock and sales already in it. It's free, only yours, and you can delete it at any time.")}</p><SubmitButton variant="secondary" pending={tr("Creating…")}>{tr("Open a sample workspace")}</SubmitButton></form>
     </main>
   );
 }

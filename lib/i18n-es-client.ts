@@ -34,4 +34,13 @@ export const ES_CLIENT: Record<string, string> = {
   "Print or save as PDF": "Imprimir o guardar como PDF",
   "Staff records": "Fichas del personal",
   "Starting…": "Empezando…",
+  "This device can't tell where it is.": "Este dispositivo no puede saber dónde está.",
+  "Finding your position…": "Buscando tu posición…",
+  "Filled in. Save to keep it.": "Rellenado. Guarda para conservarlo.",
+  "Your position wasn't shared, so nothing was filled in.": "No se compartió tu posición, así que no se ha rellenado nada.",
+  "Position on the map": "Posición en el mapa",
+  "Latitude": "Latitud",
+  "Longitude": "Longitud",
+  "Use where I am now": "Usar donde estoy ahora",
+  "Optional. Most map sites show both numbers when you right-click a place.": "Opcional. La mayoría de los mapas muestran ambos números al hacer clic derecho en un lugar.",
 };

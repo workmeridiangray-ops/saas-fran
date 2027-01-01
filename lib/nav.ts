@@ -24,6 +24,7 @@ export const NAV: NavGroup[] = [
     { label: "Opening projects", href: "/projects", resource: "projects", module: "projects", icon: "rocket" },
     { label: "Assets & licences", href: "/assets", resource: "assets", module: "assets", icon: "wrench" },
     { label: "Campaigns", href: "/campaigns", resource: "marketing", module: "marketing", icon: "megaphone" },
+    { label: "Customer feedback", href: "/surveys", resource: "marketing", module: "marketing", icon: "message" },
     { label: "Industry tools", href: "/industry", resource: "industry", module: "industry", icon: "factory" },
   ]},
   { label: "People", items: [

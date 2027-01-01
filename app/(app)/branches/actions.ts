@@ -8,6 +8,11 @@ import { loadClosureSnapshot } from "@/lib/data/branches";
 import { loadFields } from "@/lib/studio";
 import { parseCustom } from "@/lib/rules/studio";
 
+/** Both numbers or neither. */
+const position = (f: FormData): [string | null, string | null] => {
+  const a = str(f, "latitude"), b = str(f, "longitude"), ok = (v: string, max: number) => /^-?\d{1,3}(\.\d+)?$/.test(v) && Math.abs(Number(v)) <= max; if (a === "" && b === "") return [null, null];
+  if (!ok(a, 90) || !ok(b, 180)) fail("Give both latitude and longitude as numbers, such as 40.70 and -74.01, or neither."); return [a, b];
+};
 const opt = (f: FormData, k: string) => { const v = str(f, k); return v === "" ? null : v; };
 
 export async function createBranch(f: FormData) {
@@ -22,10 +27,10 @@ export async function createBranch(f: FormData) {
     const id = await asUser(ctx.user.id, async (db) => {
       const cf = parseCustom(await loadFields(db, ctx.companyId, "branches"), (n) => f.get(n) as string | null); if (cf.error) fail(cf.error);
       return (await db.one<{ id: string }>(
-      `insert into branches(company_id, name, code, brand_id, region_id, legal_entity_id, ownership, partner_id, timezone, status, address, custom)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
+      `insert into branches(company_id, name, code, brand_id, region_id, legal_entity_id, ownership, partner_id, timezone, status, address, custom, latitude, longitude)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id`,
       [ctx.companyId, name, code, opt(f, "brand_id"), opt(f, "region_id"), opt(f, "legal_entity_id"), ownership, partner, str(f, "timezone") || ctx.company.timezone,
-       str(f, "status") === "opening" ? "opening" : "active", JSON.stringify({ line1: str(f, "address"), phone: str(f, "phone") }), JSON.stringify(cf.values)]))!.id; });
+       str(f, "status") === "opening" ? "opening" : "active", JSON.stringify({ line1: str(f, "address"), phone: str(f, "phone") }), JSON.stringify(cf.values), ...position(f)]))!.id; });
     return `/branches/${id}`;
   });
 }
@@ -37,8 +42,8 @@ export async function updateBranch(f: FormData) {
     await asUser(ctx.user.id, async (db) => {
       const cf = parseCustom(await loadFields(db, ctx.companyId, "branches"), (n) => f.get(n) as string | null); if (cf.error) fail(cf.error);
       await db.q(
-      `update branches set name=$2, brand_id=$3, region_id=$4, legal_entity_id=$5, timezone=$6, address=$7, custom=$8 where id=$1`,
-      [id, name, opt(f, "brand_id"), opt(f, "region_id"), opt(f, "legal_entity_id"), str(f, "timezone") || ctx.company.timezone, JSON.stringify({ line1: str(f, "address"), phone: str(f, "phone") }), JSON.stringify(cf.values)]);
+      `update branches set name=$2, brand_id=$3, region_id=$4, legal_entity_id=$5, timezone=$6, address=$7, custom=$8, latitude=$9, longitude=$10 where id=$1`,
+      [id, name, opt(f, "brand_id"), opt(f, "region_id"), opt(f, "legal_entity_id"), str(f, "timezone") || ctx.company.timezone, JSON.stringify({ line1: str(f, "address"), phone: str(f, "phone") }), JSON.stringify(cf.values), ...position(f)]);
     });
   });
 }

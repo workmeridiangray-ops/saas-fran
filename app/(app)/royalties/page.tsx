@@ -9,7 +9,7 @@ import { branchOptions } from "@/lib/data/pickers";
 import { Field, FormCard, Select } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
-import { Alert, PageHeader, Panel, StateMessage, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
+import { Alert, ButtonLink, PageHeader, Panel, StateMessage, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
 import { formatMinor } from "@/lib/rules/money";
 import { fmtDate, titleCase, todayIn } from "@/lib/format";
 
@@ -39,7 +39,7 @@ export default async function Royalties({ searchParams }: { searchParams: Promis
   const month = todayIn(ctx.company.timezone).slice(0, 7);
   return (
     <>
-      <PageHeader title={tr("Sales & royalties")} description={tr("Franchise partners pay your brand. This is separate from your own SaaS subscription.")} /><Flash ok={ok} err={err} />
+      <PageHeader title={tr("Sales & royalties")} description={tr("Franchise partners pay your brand. This is separate from your own SaaS subscription.")} actions={ctx.has("create", "sales") ? <ButtonLink href="/import?kind=sales">{tr("Import past sales")}</ButtonLink> : undefined} /><Flash ok={ok} err={err} />
       <div className="mb-2 flex flex-wrap gap-1">{tabLink("statements", tr("Statements"))}{tabLink("sales", tr("Sales reports"))}{tabLink("payments", tr("Payments"))}{tabLink("rules", tr("Rules"))}{tabLink("close", tr("Month end"))}</div>
       {tab === "close" && <MonthEnd ctx={ctx} />}
       {tab === "statements" && (<>
