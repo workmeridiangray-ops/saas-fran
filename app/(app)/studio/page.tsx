@@ -7,7 +7,7 @@ import { addField, addOptions, addRecordType, addStatuses, archiveField, archive
 import { Field, FormCard, Select, TextArea } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
-import { PageHeader, Panel, TableWrap, Td, Th } from "@/components/ui";
+import { ButtonLink, PageHeader, Panel, TableWrap, Td, Th } from "@/components/ui";
 import { ENTITIES, ENTITY_LABEL, KINDS, KIND_LABEL, type Entity, type Kind } from "@/lib/rules/studio";
 
 export const generateMetadata = pageTitle("Configuration studio");
@@ -26,7 +26,7 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
   const term = (t: keyof typeof DEFAULTS) => d.terms.find((x) => x.term === t);
   return (
     <>
-      <PageHeader title={tr("Configuration studio")} description={tr("Add your own fields to branches, tasks and tickets, and rename the words the app uses. Changes apply to everyone in this company straight away.")} />
+      <PageHeader title={tr("Configuration studio")} description={tr("Add your own fields to branches, tasks and tickets, and rename the words the app uses. Changes apply to everyone in this company straight away.")} actions={<><ButtonLink href="/studio/settings">{tr("Modules and numbering")}</ButtonLink>{ctx.has("configure", "organisation") && <ButtonLink href="/studio/history">{tr("Set-up history")}</ButtonLink>}</>} />
       <Flash ok={ok} err={err} />
       <div className="grid gap-3 lg:grid-cols-2">
         <Panel title={tr("Your fields")}>

@@ -10,7 +10,7 @@ export async function submitEnquiry(f: FormData) {
   if (String(f.get("website") ?? "") !== "") redirect(`${base}?sent=1`);      // honeypot: look successful to bots
   if (name.length < 2 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) redirect(`${base}?err=${encodeURIComponent("Enter your name and a valid email address.")}`);
   const result = await asService(async (db) => {
-    const c = await db.one<{ id: string; ok: boolean }>("select c.id, (c.status in ('trial','active','past_due') and 'franchise' = any (coalesce((select modules from app.current_plan(c.id)), '{}'))) ok from companies c where c.slug = $1", [slug]);
+    const c = await db.one<{ id: string; ok: boolean }>("select c.id, (c.status in ('trial','active','past_due') and 'franchise' = any (app.company_modules(c.id))) ok from companies c where c.slug = $1", [slug]);
     if (!c || !c.ok) return "closed";
     const recent = await db.one<{ mine: string; all: string }>("select count(*) filter (where email = $2) mine, count(*) all from applicants where company_id = $1 and source = 'website' and created_at > now() - interval '1 hour'", [c.id, email]);
     if (Number(recent!.mine) >= 2 || Number(recent!.all) >= 40) return "limit";

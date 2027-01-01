@@ -18,6 +18,7 @@ async function existing(db: Db, kind: ImportKind, company: string, zone: string)
   const ids = async (sql: string) => new Map((await db.q<{ id: string; k: string }>(sql, [company])).map((r) => [r.k, r.id])), branches = () => ids("select id, lower(code) k from branches where company_id = $1 and status <> 'closed'");
   if (kind === "counts") return { keys: new Set(), branches: await branches(), items: await ids("select id, lower(sku) k from catalog_items where company_id = $1") };
   if (kind === "sales") return { keys: await names("select lower(b.code) || ' ' || to_char(s.period, 'YYYY-MM') k from sales_reports s join branches b on b.id = s.branch_id where s.company_id = $1"), branches: await branches(), month: todayIn(zone).slice(0, 7) };
+  if (kind === "daily") return { keys: await names("select lower(b.code) || ' ' || s.day k from daily_sales s join branches b on b.id = s.branch_id where s.company_id = $1"), branches: await branches(), today: todayIn(zone), tolerance: Number((await db.one<{ t: string }>("select till_tolerance_minor t from companies where id = $1", [company]))!.t) };
   if (kind === "people") {
     const roles = new Map<string, string>(); for (const r of await db.q<{ id: string; name: string }>("select id, name from roles where company_id = $1 order by name", [company])) for (const n of [trIn("es", r.name), r.name]) roles.set(n.toLowerCase(), r.id);
     return { keys: await names("select lower(p.email) k from memberships m join profiles p on p.id = m.user_id where m.company_id = $1 union select lower(email) from invitations where company_id = $1 and status = 'pending' and expires_at > now()"), branches: await branches(), roles };
@@ -38,6 +39,7 @@ async function write(db: Db, kind: ImportKind, company: string, zone: string, us
     else if (kind === "suppliers") await db.q("insert into suppliers(company_id, name, contact_email) values ($1,$2,$3)", [company, r.name, r.email || null]);
     else if (kind === "counts") await db.q("select public.record_count($1, $2, $3, 'Imported count')", [have.branches!.get(r.branch!.toLowerCase()), have.items!.get(r.sku!.toLowerCase()), r.counted]);
     else if (kind === "sales") await db.q("insert into sales_reports(company_id, branch_id, period, gross_minor, exclusions_minor, note, submitted_by) values ($1,$2,$3,$4,$5,$6,$7)", [company, have.branches!.get(r.branch!.toLowerCase()), `${r.month}-01`, r.gross, r.exclusions, r.note, user]);
+    else if (kind === "daily") await db.q("select public.submit_day($1,$2,$3,$4,$5,$6,$7,$8,$9)", [have.branches!.get(r.branch!.toLowerCase()), r.day, r.gross, r.refunds, r.cash, r.card, r.other, r.paid_out, r.note]);
     else await db.q("insert into catalog_items(company_id, supplier_id, sku, name, unit, unit_price_minor, tax_bp) values ($1,$2,$3,$4,$5,$6,$7)", [company, have.suppliers!.get(r.supplier!.toLowerCase()), r.sku, r.name, r.unit || "each", r.price, r.tax]);
   }
 }

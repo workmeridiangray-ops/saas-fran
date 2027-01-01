@@ -43,4 +43,5 @@ export const ES_CLIENT: Record<string, string> = {
   "Longitude": "Longitud",
   "Use where I am now": "Usar donde estoy ahora",
   "Optional. Most map sites show both numbers when you right-click a place.": "Opcional. La mayoría de los mapas muestran ambos números al hacer clic derecho en un lugar.",
+  "Recent": "Recientes",
 };

@@ -4,6 +4,7 @@ import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
 import { allocatePayment, calculateRoyalty, ruleFor, type RoyaltyRule } from "@/lib/rules/royalty";
 import { parseMinor } from "@/lib/rules/money";
+import { ACCOUNTS } from "@/lib/rules/accounting";
 
 const money = (f: FormData, k: string, label: string, allowNegative = false) => { const r = parseMinor(str(f, k) || "0"); if (!r.ok) return fail(`${label}: ${r.error}`); if (!allowNegative && r.value < 0) return fail(`${label} can't be negative.`); return r.value; };
 
@@ -118,3 +119,30 @@ export async function upholdDispute(f: FormData) { return resolveDispute(f, true
 export async function rejectDispute(f: FormData) { return resolveDispute(f, false); }
 export async function closeMonth(f: FormData) { return call(f, "/royalties?tab=close", "Month closed.", "select public.close_month($1,$2::date)", (c) => [c, `${str(f, "month")}-01`]); }
 export async function reopenMonth(f: FormData) { return call(f, "/royalties?tab=close", "Month reopened.", "select public.reopen_month($1,$2)", () => [uuid(f, "id"), str(f, "reason")]); }
+
+const dayOf = (f: FormData) => { const d = str(f, "day"); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : fail("Choose the day."); };
+export async function submitDay(f: FormData) {
+  const ctx = await requireCtx(); const branch = uuid(f, "branch_id"), back = `/royalties?tab=daily&branch=${branch}`;
+  return run(back, back, "Daily sales sent.", async () => {
+    const day = dayOf(f), m = (k: string, label: string) => money(f, k, label);
+    await asUser(ctx.user.id, (db) => db.q("select public.submit_day($1,$2,$3,$4,$5,$6,$7,$8,$9)", [branch, day, m("gross", "Sales on the till"), m("refunds", "Refunds"), m("cash", "Cash counted"), m("card", "Card total"), m("other", "Other money"), m("paid_out", "Paid out of the till"), str(f, "note").slice(0, 500)]));
+  });
+}
+async function decideDay(f: FormData, ok: boolean) {
+  const ctx = await requireCtx(); const id = uuid(f, "id");
+  return run("/royalties?tab=daily", "/royalties?tab=daily", ok ? "Marked as checked." : "Sent back.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.check_day($1,$2,$3)", [id, ok, str(f, "note")])); });
+}
+export async function approveDay(f: FormData) { return decideDay(f, true); }
+export async function returnDay(f: FormData) { return decideDay(f, false); }
+export async function reportMonth(f: FormData) {
+  const ctx = await requireCtx(); const branch = uuid(f, "branch_id"), month = str(f, "month");
+  return run("/royalties?tab=daily", "/royalties?tab=sales", "Monthly sales added up from the daily reports.", async () => { if (!/^\d{4}-\d{2}-01$/.test(month)) fail("Choose the month."); await asUser(ctx.user.id, (db) => db.q("select public.report_month($1,$2)", [branch, month])); });
+}
+export async function saveCodes(f: FormData) {
+  const ctx = await requireCtx();
+  return run("/royalties/accounting", "/royalties/accounting", "Account codes saved.", async () => {
+    if (!ctx.has("configure", "royalties")) fail("You don't have permission to do that.");
+    await asUser(ctx.user.id, async (db) => { for (const k of Object.keys(ACCOUNTS)) { const v = str(f, k).slice(0, 30);
+      if (v) await db.q("insert into account_codes(company_id, key, code) values ($1,$2,$3) on conflict (company_id, key) do update set code = excluded.code", [ctx.companyId, k, v]); else await db.q("delete from account_codes where company_id = $1 and key = $2", [ctx.companyId, k]); } });
+  });
+}

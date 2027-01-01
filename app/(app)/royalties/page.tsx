@@ -4,6 +4,7 @@ import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { guard } from "@/lib/guard";
 import { addRule, applyPayment, prepareStatement, recordPayment, submitSales } from "./actions";
+import { DailySales } from "./DailySales";
 import { MonthEnd } from "./MonthEnd";
 import { branchOptions } from "@/lib/data/pickers";
 import { Field, FormCard, Select } from "@/components/ui/fields";
@@ -16,10 +17,10 @@ import { fmtDate, titleCase, todayIn } from "@/lib/format";
 export const generateMetadata = pageTitle("Sales & royalties");
 const TONE: Record<string, Tone> = { draft: "neutral", in_review: "info", approved: "ok", issued: "warn", void: "neutral" };
 
-export default async function Royalties({ searchParams }: { searchParams: Promise<{ tab?: string; ok?: string; err?: string }> }) {
+export default async function Royalties({ searchParams }: { searchParams: Promise<{ tab?: string; branch?: string; day?: string; ok?: string; err?: string }> }) {
   await loadLocale();
-  const ctx = await requireCtx(); const denied = guard(ctx, "royalties", { module: "royalties", what: tr("sales and royalties") }); if (denied) return denied;
-  const { tab = "statements", ok, err } = await searchParams;
+  const ctx = await requireCtx(); const all = ctx.has("view", "royalties"), denied = guard(ctx, all ? "royalties" : "sales", { module: "royalties", what: tr("sales and royalties") }); if (denied) return denied;
+  const sp = await searchParams, { branch, day, ok, err } = sp, tab = all ? sp.tab ?? "statements" : sp.tab === "sales" ? "sales" : "daily";   // those who only send sales see those two tabs
   const m = (n: number | string) => formatMinor(Number(n), ctx.company.currency);
   const d = await asUser(ctx.user.id, async (db) => ({
     branches: await branchOptions(db, ctx.companyId),
@@ -39,9 +40,10 @@ export default async function Royalties({ searchParams }: { searchParams: Promis
   const month = todayIn(ctx.company.timezone).slice(0, 7);
   return (
     <>
-      <PageHeader title={tr("Sales & royalties")} description={tr("Franchise partners pay your brand. This is separate from your own SaaS subscription.")} actions={ctx.has("create", "sales") ? <ButtonLink href="/import?kind=sales">{tr("Import past sales")}</ButtonLink> : undefined} /><Flash ok={ok} err={err} />
-      <div className="mb-2 flex flex-wrap gap-1">{tabLink("statements", tr("Statements"))}{tabLink("sales", tr("Sales reports"))}{tabLink("payments", tr("Payments"))}{tabLink("rules", tr("Rules"))}{tabLink("close", tr("Month end"))}</div>
+      <PageHeader title={tr("Sales & royalties")} description={all ? tr("Franchise partners pay your brand. This is separate from your own SaaS subscription.") : tr("Send what each day and month took at your branch.")} actions={<>{ctx.has("export", "royalties") && <ButtonLink href="/royalties/accounting">{tr("Accounting export")}</ButtonLink>}{ctx.has("create", "sales") && <ButtonLink href={tab === "daily" ? "/import?kind=daily" : "/import?kind=sales"}>{tab === "daily" ? tr("Import from a till") : tr("Import past sales")}</ButtonLink>}</>} /><Flash ok={ok} err={err} />
+      <div className="mb-2 flex flex-wrap gap-1">{all && tabLink("statements", tr("Statements"))}{tabLink("daily", tr("Daily sales"))}{tabLink("sales", tr("Sales reports"))}{all && <>{tabLink("payments", tr("Payments"))}{tabLink("rules", tr("Rules"))}{tabLink("close", tr("Month end"))}</>}</div>
       {tab === "close" && <MonthEnd ctx={ctx} />}
+      {tab === "daily" && <DailySales ctx={ctx} branch={branch} day={day} />}
       {tab === "statements" && (<>
         <div className="mb-2 grid gap-2 sm:grid-cols-4">{[[tr("Not yet due"), aged.current], [tr("1–30 days late"), aged.d30], [tr("31–60 days late"), aged.d60], [tr("Over 60 days late"), aged.d90]].map(([l, v]) => <Panel key={String(l)}><p className="text-xs text-muted">{l}</p><p className="num !text-left text-xl font-semibold">{m(Number(v))}</p></Panel>)}</div>
         {d.aged.length > 0 && <div className="mb-3"><TableWrap label={tr("Owed by partner")}><thead><tr><Th>{tr("Partner")}</Th><Th num>{tr("Not yet due")}</Th><Th num>{tr("1–30 days late")}</Th><Th num>{tr("31–60 days late")}</Th><Th num>{tr("Over 60 days late")}</Th><Th num>{tr("Total owed")}</Th></tr></thead>

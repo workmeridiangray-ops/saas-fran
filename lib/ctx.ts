@@ -7,10 +7,13 @@ import { can as canRule, type Action, type Grant, type Membership, type Resource
 export interface Ctx {
   user: SessionUser;
   companyId: string;
-  company: { name: string; status: string; currency: string; timezone: string; operatingModel: string; industry: string; /** Made-up data to explore; never invoiced. */ isSample: boolean };
+  company: { name: string; status: string; currency: string; timezone: string; operatingModel: string; industry: string; /** First month of the financial year, 1 to 12. */ yearStarts: number; /** Made-up data to explore; never invoiced. */ isSample: boolean };
   membership: Membership;
   roleNames: string[];
+  /** What the plan includes, less what the company switched off. */
   modules: string[];
+  /** In the plan, but switched off in the configuration studio. */
+  modulesOff: string[];
   planId: string | null;
   unread: number;
   isPlatformStaff: boolean;
@@ -32,14 +35,14 @@ export interface Ctx {
 }
 
 interface Row {
-  company_id: string; name: string; status: string; currency: string; timezone: string; operating_model: string; industry: string; is_sample_data: boolean;
+  company_id: string; name: string; status: string; currency: string; timezone: string; operating_model: string; industry: string; is_sample_data: boolean; fiscal_year_start_month: number; modules_off: string[];
   brand_ids: string[]; region_ids: string[]; branch_ids: string[]; department_ids: string[]; approval_limit_minor: string | null;
   external_kind: "supplier" | "contractor" | "auditor" | null; supplier_id: string | null;
   grants: Grant[][]; role_names: string[]; role_ids: string[]; modules: string[] | null; plan_id: string | null; support_until?: string;
 }
 
 const SQL = `
-  select m.company_id, m.external_kind, m.supplier_id, c.name, c.status, c.currency, c.timezone, c.operating_model, c.industry, c.is_sample_data,
+  select m.company_id, m.external_kind, m.supplier_id, c.name, c.status, c.currency, c.timezone, c.operating_model, c.industry, c.is_sample_data, c.fiscal_year_start_month, c.modules_off,
          m.brand_ids, m.region_ids, m.branch_ids, m.department_ids, m.approval_limit_minor,
          coalesce(array_agg(r.grants) filter (where r.id is not null), '{}') as grants,
          coalesce(array_agg(r.name) filter (where r.id is not null), '{}') as role_names,
@@ -56,7 +59,7 @@ const SQL = `
 
 /** A customer's workspace, for support staff they have let in. View grants only; the database refuses writes as well. */
 const SUPPORT_SQL = `
-  select g.company_id, null external_kind, null supplier_id, c.name, c.status, c.currency, c.timezone, c.operating_model, c.industry, c.is_sample_data,
+  select g.company_id, null external_kind, null supplier_id, c.name, c.status, c.currency, c.timezone, c.operating_model, c.industry, c.is_sample_data, c.fiscal_year_start_month, c.modules_off,
          '{}'::uuid[] brand_ids, '{}'::uuid[] region_ids, '{}'::uuid[] branch_ids, '{}'::uuid[] department_ids, null approval_limit_minor,
          array['[{"resource":"*","actions":["view"]}]'::jsonb] grants, '{Support}'::text[] role_names, '{}'::uuid[] role_ids, pv.modules, pv.plan_id, g.expires_at support_until
     from support_access_grants g join companies c on c.id = g.company_id left join lateral (select * from app.current_plan(c.id)) pv on true
@@ -102,8 +105,8 @@ export async function requireCtx(): Promise<Ctx> {
   const unscoped: Membership = { ...membership, scope: {} };
   return {
     user, companyId: row.company_id,
-    company: { name: row.name, status: row.status, currency: row.currency, timezone: row.timezone, operatingModel: row.operating_model, industry: row.industry, isSample: row.is_sample_data },
-    membership, roleNames: row.role_names, modules: row.modules ?? [], planId: row.plan_id, unread, isPlatformStaff: !!staff, terms, recordTypes, branding: own.look ?? { colour: null, logo: null }, favourites: own.favourites, externalKind: row.external_kind, supportUntil: row.support_until ?? null,
+    company: { name: row.name, status: row.status, currency: row.currency, timezone: row.timezone, operatingModel: row.operating_model, industry: row.industry, yearStarts: row.fiscal_year_start_month, isSample: row.is_sample_data },
+    membership, roleNames: row.role_names, modules: (row.modules ?? []).filter((m) => !row!.modules_off.includes(m)), modulesOff: (row.modules ?? []).filter((m) => row!.modules_off.includes(m)), planId: row.plan_id, unread, isPlatformStaff: !!staff, terms, recordTypes, branding: own.look ?? { colour: null, logo: null }, favourites: own.favourites, externalKind: row.external_kind, supportUntil: row.support_until ?? null,
     has: (a, r) => row!.status !== "suspended" || a === "view" || r === "billing" ? canRule(unscoped, a, r, { companyId: row!.company_id, ownerId: user.id }) : false,
     can: (a, r, t = {}) => canRule(membership, a, r, { companyId: row!.company_id, ...t }),
   };

@@ -11,7 +11,7 @@ export const generateMetadata = pageTitle("Franchise enquiry");
 export default async function Apply({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ sent?: string; err?: string }> }) {
   await loadLocale();
   const { slug } = await params; const { sent, err } = await searchParams;
-  const c = await asService((db) => db.one<{ name: string; open: boolean }>("select c.name, (c.status in ('trial','active','past_due') and 'franchise' = any (coalesce((select modules from app.current_plan(c.id)), '{}'))) open from companies c where c.slug = $1", [slug]));
+  const c = await asService((db) => db.one<{ name: string; open: boolean }>("select c.name, (c.status in ('trial','active','past_due') and 'franchise' = any (app.company_modules(c.id))) open from companies c where c.slug = $1", [slug]));
   if (!c || !c.open) return <main className="mx-auto max-w-form p-3 pt-8"><h1 className="text-xl font-semibold">{tr("This page isn't available")}</h1><p className="mt-1 text-sm text-muted">{tr("Check the address you were given, or contact the company directly.")}</p></main>;
   return (
     <main className="mx-auto max-w-form space-y-2 p-3 pt-8">

@@ -1,6 +1,6 @@
 import type { Action, Resource } from "@/lib/rules/permissions";
 
-export interface NavItem { label: string; href: string; resource: Resource; module?: string; /** Needed to see it, when viewing the resource isn't enough. */ action?: Action; icon: string; term?: "branch" | "task" | "ticket" }
+export interface NavItem { label: string; href: string; resource: Resource; module?: string; /** Seeing this instead is enough too. */ or?: Resource; /** Needed to see it, when viewing the resource isn't enough. */ action?: Action; icon: string; term?: "branch" | "task" | "ticket" }
 export interface NavGroup { label: string; items: NavItem[] }
 
 /** Groups follow brief B3. An item shows only if the role can view it and the plan includes its module. */
@@ -37,7 +37,7 @@ export const NAV: NavGroup[] = [
   ]},
   { label: "Purchasing", items: [{ label: "Purchasing", href: "/purchasing", resource: "purchasing", module: "purchasing", icon: "cart" },
     { label: "Stock", href: "/stock", resource: "inventory", module: "stock", icon: "box" }]},
-  { label: "Finance", items: [{ label: "Sales & royalties", href: "/royalties", resource: "royalties", module: "royalties", icon: "coins" }]},
+  { label: "Finance", items: [{ label: "Sales & royalties", href: "/royalties", resource: "royalties", or: "sales", module: "royalties", icon: "coins" }]},
   { label: "Reports", items: [{ label: "Reports & exports", href: "/reports", resource: "reports", icon: "chart" }]},
   { label: "Settings", items: [
     { label: "Plan & billing", href: "/billing", resource: "billing", icon: "card" },

@@ -17,7 +17,7 @@ export const REPORTS: Record<string, ReportDef> = {
   audit: { resource: "organisation", action: "configure", headers: ["When", "Who", "Table", "Operation", "Fields changed"], sql: "select a.at, coalesce(p.display_name, p.email), a.table_name, a.op, array_to_string(a.changed_fields, ' ') from audit_log a left join profiles p on p.id = a.actor where a.company_id = $1 order by a.at desc limit 5000" },
 };
 
-export const REPORT_LABEL: Record<string, string> = { branches: "Branches", tasks: "Tasks", inspections: "Inspections", findings: "Findings", feedback: "Customer feedback", purchasing: "Requisitions", tickets: "Tickets", training: "Training completion", statements: "Royalty statements", audit: "Audit log" };
+export const REPORT_LABEL: Record<string, string> = { branches: "Branches", tasks: "Tasks", inspections: "Inspections", findings: "Findings", feedback: "Customer feedback", purchasing: "Requisitions", tickets: "Tickets", training: "Training completion", statements: "Royalty statements", audit: "Audit log", compare: "Compare", accounting: "Accounting export" };
 
 /** Scheduled and downloadable kinds are either a built-in report ("tasks") or a saved custom one ("custom:<uuid>"). */
 export const CUSTOM_PREFIX = "custom:";

@@ -29,6 +29,16 @@ export function PlanGate({ module }: { module: string }) {
     </div>
   );
 }
+/** In the plan, but the company switched it off. */
+export function ModuleOff({ module, canTurnOn }: { module: string; canTurnOn: boolean }) {
+  return (
+    <div role="status" className="mx-auto mt-6 max-w-form rounded-lg border border-dashed border-line-strong bg-surface p-4 text-center">
+      <h1 className="text-lg font-semibold">{tr("Your company has switched off {0}", module)}</h1>
+      <p className="mt-0.5 text-sm text-muted">{tr("Nothing was deleted. It all comes back when the module is switched on again.")}</p>
+      {canTurnOn && <a href="/studio/settings" className="mt-2 inline-flex min-h-touch items-center rounded-md bg-brand px-3 text-sm font-medium text-white">{tr("Choose modules")}</a>}
+    </div>
+  );
+}
 
 export function ReadOnly() {
   return (

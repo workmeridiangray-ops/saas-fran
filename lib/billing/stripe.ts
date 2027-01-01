@@ -39,3 +39,23 @@ export function verifyStripeSignature(secret: string, raw: string, header: strin
   const want = createHmac("sha256", secret).update(`${t}.${raw}`).digest();
   return parts.some(([k, v]) => { if (k !== "v1" || !/^[0-9a-f]{64}$/.test(v ?? "")) return false; return timingSafeEqual(Buffer.from(v, "hex"), want); });
 }
+
+async function call<T>(path: string, init: RequestInit = {}, key?: string): Promise<T> {
+  const res = await fetch(`${base()}${path}`, { ...init, signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, ...(key && { "Idempotency-Key": key }) } });
+  const j = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } };
+  // 4xx is Stripe's "no": nothing moved. Anything else leaves us not knowing, and the caller has to ask again.
+  if (!res.ok) throw Object.assign(new Error(j.error?.message ?? `Stripe answered ${res.status}.`), { refused: res.status >= 400 && res.status < 500 && res.status !== 409 && res.status !== 429 });
+  return j;
+}
+interface Refund { id: string; status: string; metadata?: { nm_ref?: string }; failure_reason?: string }
+/**
+ * Sends money back to the card that paid a checkout. `ref` is our own record of it: Stripe is asked first whether that
+ * refund already exists, so trying again after a lost answer never pays twice. Without an amount, all of it goes back.
+ */
+export async function refundCheckout(i: { sessionId: string; ref: string; amountMinor?: number }): Promise<{ id: string; status: "done" | "pending" | "failed"; problem?: string }> {
+  const s = await call<{ payment_intent?: string | { id: string } }>(`/v1/checkout/sessions/${encodeURIComponent(i.sessionId)}`), pi = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id;
+  if (!pi) throw Object.assign(new Error("Stripe has no payment for that checkout."), { refused: true });
+  const had = (await call<{ data: Refund[] }>(`/v1/refunds?payment_intent=${encodeURIComponent(pi)}&limit=100`)).data.find((r) => r.metadata?.nm_ref === i.ref);
+  const r = had ?? (await call<Refund>("/v1/refunds", { method: "POST", body: new URLSearchParams({ payment_intent: pi, "metadata[nm_ref]": i.ref, ...(i.amountMinor !== undefined && { amount: String(i.amountMinor) }) }) }, `nm-refund-${i.ref}`));
+  return { id: r.id, status: r.status === "succeeded" ? "done" : r.status === "failed" || r.status === "canceled" ? "failed" : "pending", ...(r.failure_reason && { problem: r.failure_reason }) };
+}

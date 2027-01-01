@@ -39,7 +39,7 @@ export default async function CompanyDetail({ params, searchParams }: { params: 
       </div>
       <h2 className="mb-1 mt-3 text-sm font-semibold text-muted">{tr("Invoices")}</h2>
       <TableWrap label={tr("Invoices")}><thead><tr><Th>{tr("Invoice")}</Th><Th>{tr("Due")}</Th><Th num>{tr("Amount")}</Th><Th>{tr("Status")}</Th><Th><span className="sr-only">{tr("Action")}</span></Th></tr></thead>
-        <tbody>{d.invoices.map((i) => <tr key={i.id}><Td className="font-medium">{i.number}</Td><Td>{fmtDate(i.due_at)}</Td><Td num>{formatMinor(Number(i.amount_minor), i.currency)}</Td><Td><Status tone={i.status === "paid" ? "ok" : i.status === "open" ? "warn" : "neutral"}>{tr(titleCase(i.status))}</Status></Td>
+        <tbody>{d.invoices.map((i) => <tr key={i.id}><Td><Link className="font-medium text-brand" href={`/platform/invoices/${i.id}`}>{i.number}</Link></Td><Td>{fmtDate(i.due_at)}</Td><Td num>{formatMinor(Number(i.amount_minor), i.currency)}</Td><Td><Status tone={i.status === "paid" ? "ok" : i.status === "open" ? "warn" : "neutral"}>{tr(titleCase(i.status))}</Status></Td>
           <Td>{i.status === "open" && canAct && <form action={markInvoicePaid}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="back" value={`/platform/companies/${id}`} /><SubmitButton variant="secondary" pending="…">{tr("Mark paid")}</SubmitButton></form>}</Td></tr>)}</tbody></TableWrap>
     </>
   );

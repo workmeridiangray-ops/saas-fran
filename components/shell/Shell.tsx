@@ -9,6 +9,7 @@ import type { Ctx } from "@/lib/ctx";
 import { signOut } from "@/app/(auth)/actions";
 import { Density } from "@/components/ui/Density";
 import { FavouriteLinks, FavouriteStar } from "@/components/shell/Favourites";
+import { RecentLinks } from "@/components/shell/Recent";
 import { isAcceptableBrand, softBrand } from "@/lib/design/contrast";
 import { deleteSample } from "@/app/onboarding/actions";
 import { leaveWorkspace } from "@/app/platform/support/actions";
@@ -22,7 +23,7 @@ const ICONS: Record<string, LucideIcon> = {
 
 function NavList({ ctx }: { ctx: Ctx }) {
   const groups = NAV.map((g) => ({
-    ...g, items: g.items.filter((i) => ctx.has(i.action ?? "view", i.resource) && (!i.module || ctx.modules.includes(i.module))),
+    ...g, items: g.items.filter((i) => (ctx.has(i.action ?? "view", i.resource) || (!!i.or && ctx.has("view", i.or))) && (!i.module || ctx.modules.includes(i.module))),
   })).filter((g) => g.items.length > 0);
   if (ctx.recordTypes.length > 0 && ctx.has("view", "records")) groups.splice(Math.min(groups.length, 5), 0, { label: tr("Records"), items: ctx.recordTypes.map((r) => ({ label: r.plural, href: `/records/${r.slug}`, resource: "records" as const, icon: "ticks" })) });
   // Outside people see their portal and only the few screens their role allows.
@@ -82,7 +83,7 @@ export async function Shell({ ctx, children }: { ctx: Ctx; children: React.React
             <span className="min-w-0"><span className="block text-xs text-muted">{tr("Workspace")}</span><span className="block truncate text-sm font-semibold">{ctx.company.name}</span></span>
             <span className="sr-only">{tr(", switch workspace")}</span><ChevronsUpDown aria-hidden size={16} className="shrink-0 text-muted" />
           </Link>
-          {!ctx.externalKind && <FavouriteLinks items={ctx.favourites} />}
+          {!ctx.externalKind && <FavouriteLinks items={ctx.favourites} />}{!ctx.externalKind && !ctx.supportUntil && <RecentLinks who={`${ctx.companyId}:${ctx.user.id}`} remember />}
           <NavList ctx={ctx} />
           <div className="mt-auto space-y-0.5 border-t border-line pt-2">
             {ctx.isPlatformStaff && <Link href="/platform" className="flex min-h-touch items-center gap-1.5 rounded-md px-1.5 text-sm font-medium text-brand hover:bg-sunken"><UserCog aria-hidden size={16} />{tr("Platform admin")}</Link>}
@@ -100,7 +101,7 @@ export async function Shell({ ctx, children }: { ctx: Ctx; children: React.React
             <summary aria-label={tr("Open menu")} className="flex min-h-touch min-w-touch cursor-pointer list-none items-center justify-center rounded-md hover:bg-sunken"><Menu aria-hidden size={20} /></summary>
             <div className="absolute left-0 top-full z-20 max-h-[80vh] w-[16rem] overflow-y-auto rounded-lg border border-line bg-surface p-2 shadow-overlay">
               <p className="mb-1 truncate px-1 text-sm font-semibold">{ctx.company.name}</p>
-              {!ctx.externalKind && <FavouriteLinks items={ctx.favourites} />}
+              {!ctx.externalKind && <FavouriteLinks items={ctx.favourites} />}{!ctx.externalKind && !ctx.supportUntil && <RecentLinks who={`${ctx.companyId}:${ctx.user.id}`} />}
               <NavList ctx={ctx} />
               <div className="mt-2 border-t border-line pt-1">
                 <Link href="/workspaces" className="flex min-h-touch items-center rounded-md px-1.5 text-sm hover:bg-sunken">{tr("Switch workspace")}</Link>

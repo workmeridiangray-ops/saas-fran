@@ -116,6 +116,14 @@ export function TableWrap({ label, children }: { label: string; children: React.
 export const Th = ({ children, num }: { children?: React.ReactNode; num?: boolean }) => (
   <th scope="col" className={`border-b border-line bg-sunken px-2 py-1 text-xs font-semibold text-muted ${num ? "text-right" : "text-left"}`}>{children}</th>
 );
+/** A heading that sorts. `sort` is the address's value: "due", or "-due" for the other way round. */
+export function SortTh({ k, sort, href, children, num, first = "" }: { k: string; sort: string; href: (sort: string) => string; children: React.ReactNode; num?: boolean; /** "-" to start with the highest */ first?: "" | "-" }) {
+  const on = sort.replace(/^-/, "") === k, down = on && sort.startsWith("-"), next = on ? (down ? k : `-${k}`) : `${first}${k}`;
+  return (
+    <th scope="col" aria-sort={on ? (down ? "descending" : "ascending") : undefined} className={`border-b border-line bg-sunken px-2 py-1 text-xs font-semibold text-muted ${num ? "text-right" : "text-left"}`}>
+      <Link href={href(next)} className={`inline-flex min-h-touch items-center gap-0.5 hover:text-ink ${on ? "text-ink" : ""}`}>{children}<span aria-hidden className={on ? "" : "invisible"}>{down ? "↓" : "↑"}</span></Link></th>
+  );
+}
 export const Td = ({ children, num, className = "" }: { children?: React.ReactNode; num?: boolean; className?: string }) => (
   <td className={`min-h-row border-b border-line px-2 py-1.5 align-middle ${num ? "num" : ""} ${className}`}>{children}</td>
 );

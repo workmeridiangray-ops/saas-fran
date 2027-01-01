@@ -4,7 +4,7 @@ import { parseMinor } from "@/lib/rules/money";
 export const MAX_ROWS = 1000;
 /** Each person gets an email, so a file of people is shorter. */
 export const MAX_PEOPLE = 100;
-export type ImportKind = "branches" | "people" | "suppliers" | "items" | "counts" | "sales";
+export type ImportKind = "branches" | "people" | "suppliers" | "items" | "counts" | "sales" | "daily";
 interface Column { key: string; label: string; required?: boolean; also: string[] }
 export const IMPORTS: Record<ImportKind, { label: string; columns: Column[]; example: string[] }> = {
   branches: { label: "Branches", example: ["Harbour", "HB1", "12 Quay Street", "555 0100", "America/New_York", "40.70", "-74.01"], columns: [
@@ -23,6 +23,9 @@ export const IMPORTS: Record<ImportKind, { label: string; columns: Column[]; exa
   sales: { label: "Past sales", example: ["HB1", "2026-05", "48250.00", "1200.00", ""], columns: [
     { key: "branch", label: "Branch code", required: true, also: ["branch", "código de sucursal", "sucursal"] }, { key: "month", label: "Month", required: true, also: ["period", "mes", "periodo"] }, { key: "gross", label: "Gross sales", required: true, also: ["sales", "gross", "ventas", "ventas brutas"] },
     { key: "exclusions", label: "Exclusions", also: ["excluded", "exclusiones"] }, { key: "note", label: "Note", also: ["notes", "nota", "notas"] }] },
+  daily: { label: "Daily sales", example: ["HB1", "2026-05-14", "1820.50", "20.00", "600.50", "1200.00", "0", "0", ""], columns: [
+    { key: "branch", label: "Branch code", required: true, also: ["branch", "store", "código de sucursal", "sucursal", "tienda"] }, { key: "day", label: "Day", required: true, also: ["date", "día", "dia", "fecha"] }, { key: "gross", label: "Sales", required: true, also: ["gross", "gross sales", "total", "ventas"] }, { key: "refunds", label: "Refunds", also: ["returns", "reembolsos", "devoluciones"] },
+    { key: "cash", label: "Cash", also: ["cash counted", "efectivo"] }, { key: "card", label: "Card", also: ["cards", "card total", "tarjeta"] }, { key: "other", label: "Other", also: ["other money", "otros", "otro"] }, { key: "paid_out", label: "Paid out", also: ["paid out of the till", "pagos de caja", "pagado de la caja", "salidas"] }, { key: "note", label: "Note", also: ["notes", "nota", "notas"] }] },
 };
 
 /** Commas, semicolons or tabs; quoted values may hold any of them, line breaks and doubled quotes. */
@@ -42,14 +45,16 @@ export function parseTable(text: string): string[][] {
 
 export type Row = Record<string, string>;
 export interface Problem { line: number; text: string }
-export interface Existing { /** lower-case keys already in the company */ keys: Set<string>; /** lower-case supplier name to id, for items */ suppliers?: Map<string, string>; /** lower-case branch code, item code or role name to id */ branches?: Map<string, string>; items?: Map<string, string>; roles?: Map<string, string>; /** This month, as 2026-05 */ month?: string }
+export interface Existing { /** lower-case keys already in the company */ keys: Set<string>; /** lower-case supplier name to id, for items */ suppliers?: Map<string, string>; /** lower-case branch code, item code or role name to id */ branches?: Map<string, string>; items?: Map<string, string>; roles?: Map<string, string>; /** This month, as 2026-05 */ month?: string; /** Today, as 2026-05-14 */ today?: string; /** How far the money may be from the till without a note */ tolerance?: number }
 export interface Checked { rows: Row[]; skipped: number; problems: Problem[]; unknown: string[] }
-export const keyOf = (kind: ImportKind, r: Row) => ({ branches: r.code, people: r.email, suppliers: r.name, items: r.sku, counts: `${r.branch} ${r.sku}`, sales: `${r.branch} ${r.month}` }[kind]!).toLowerCase();
+export const keyOf = (kind: ImportKind, r: Row) => ({ branches: r.code, people: r.email, suppliers: r.name, items: r.sku, counts: `${r.branch} ${r.sku}`, sales: `${r.branch} ${r.month}`, daily: `${r.branch} ${r.day}` }[kind]!).toLowerCase();
 
 /** What to call a row in the preview. */
-export const nameOf = (kind: ImportKind, r: Row) => (kind === "people" ? [r.email, r.role] : kind === "counts" ? [r.branch, r.sku, r.counted] : kind === "sales" ? [r.branch, r.month] : [r.code ?? r.sku, r.name]).filter(Boolean).join(" · ");
+export const nameOf = (kind: ImportKind, r: Row) => (kind === "people" ? [r.email, r.role] : kind === "counts" ? [r.branch, r.sku, r.counted] : kind === "sales" ? [r.branch, r.month] : kind === "daily" ? [r.branch, r.day] : [r.code ?? r.sku, r.name]).filter(Boolean).join(" · ");
 /** 2026-05, 2026-05-01 or 05/2026 */
 const monthOf = (v: string) => { const a = /^(\d{4})-(\d{1,2})(?:-\d{1,2})?$/.exec(v), b = /^(\d{1,2})\/(\d{4})$/.exec(v), y = a?.[1] ?? b?.[2], m = Number(a?.[2] ?? b?.[1]); return y && m >= 1 && m <= 12 ? `${y}-${String(m).padStart(2, "0")}` : null; };
+/** 2026-05-14 only: 05/06/2026 means two different days in two countries. */
+const dayOf = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 export const codesOf = (v: string) => [...new Set(v.toLowerCase().split(/[\s,;|/]+/).filter(Boolean))];
 
 const zone = (z: string) => { try { new Intl.DateTimeFormat("en", { timeZone: z }); return true; } catch { return false; } };
@@ -68,7 +73,7 @@ export function checkImport(kind: ImportKind, text: string, have: Existing): Che
     if (r.name && r.name.length < 2) bad(line, "The name is too short."); if (Object.values(r).some((v) => v.length > 300)) bad(line, "A value is longer than 300 characters.");
     if (kind === "branches") { r.code = r.code!.toUpperCase(); if (r.code && !/^[A-Z0-9-]{2,12}$/.test(r.code)) bad(line, "Use 2 to 12 letters, numbers or dashes for the code."); if (r.timezone && !zone(r.timezone)) bad(line, `“${r.timezone}” isn't a time zone. Use one like America/New_York.`);
       const at = (v: string, max: number) => v === "" || (/^-?\d{1,3}(\.\d+)?$/.test(v) && Math.abs(Number(v)) <= max); if (!at(r.latitude!, 90) || !at(r.longitude!, 180) || (r.latitude === "") !== (r.longitude === "")) bad(line, "Give both latitude and longitude as numbers, such as 40.70 and -74.01, or neither."); }
-    if (r.branch && (kind === "counts" || kind === "sales") && !have.branches?.has(r.branch.toLowerCase())) bad(line, `There is no branch with the code “${r.branch}”.`);
+    if (r.branch && (kind === "counts" || kind === "sales" || kind === "daily") && !have.branches?.has(r.branch.toLowerCase())) bad(line, `There is no branch with the code “${r.branch}”.`);
     if (kind === "people") { r.email = r.email!.toLowerCase(); if (r.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email)) bad(line, `“${r.email}” isn't an email address.`); if (r.role && !have.roles?.has(r.role.toLowerCase())) bad(line, `There is no role called “${r.role}”.`);
       for (const c of codesOf(r.branches!)) if (!have.branches?.has(c)) bad(line, `There is no branch with the code “${c.toUpperCase()}”.`); }
     if (kind === "counts") { if (r.sku && !have.items?.has(r.sku.toLowerCase())) bad(line, `There is no item with the code “${r.sku}”.`); if (r.counted && !/^\d{1,9}([.,]\d{1,3})?$/.test(r.counted)) bad(line, `“${r.counted}” isn't a quantity. Use a number like 24 or 2.5.`); else r.counted = r.counted!.replace(",", "."); }
@@ -76,6 +81,11 @@ export function checkImport(kind: ImportKind, text: string, have: Existing): Che
       const m = r.month ? monthOf(r.month) : ""; if (m === null) bad(line, `“${r.month}” isn't a month. Use one like 2026-05.`); else if (m && have.month && m > have.month) bad(line, "That month hasn't started yet."); else r.month = m;
       for (const k of ["gross", "exclusions"] as const) { const v = parseMinor(r[k] || "0"); if (!v.ok || v.value < 0) bad(line, `“${r[k]}” isn't an amount. Use one like 1250.00.`); else r[k] = String(v.value); }
       if (out.problems.length === before && Number(r.exclusions) > Number(r.gross)) bad(line, "The exclusions are more than the sales.");
+    }
+    if (kind === "daily") {
+      if (r.day && !dayOf(r.day)) bad(line, `“${r.day}” isn't a day. Use one like 2026-05-14.`); else if (have.today && r.day! > have.today) bad(line, "That day hasn't started yet.");
+      for (const k of ["gross", "refunds", "cash", "card", "other", "paid_out"] as const) { const v = parseMinor(r[k] || "0"); if (!v.ok || v.value < 0) bad(line, `“${r[k]}” isn't an amount. Use one like 1250.00.`); else r[k] = String(v.value); }
+      if (out.problems.length === before) { const n = (k: string) => Number(r[k]); if (n("refunds") > n("gross")) bad(line, "The refunds are more than the sales."); else if (Math.abs(n("cash") + n("card") + n("other") + n("paid_out") - n("gross") + n("refunds")) > (have.tolerance ?? 0) && r.note!.length < 3) bad(line, "The money doesn't match the till. Say why in the note."); }
     }
     if (kind === "suppliers" && r.email && !/^\S+@\S+\.\S+$/.test(r.email)) bad(line, `“${r.email}” isn't an email address.`);
     if (kind === "items") {

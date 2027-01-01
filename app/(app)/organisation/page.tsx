@@ -34,7 +34,7 @@ export default async function Organisation({ searchParams }: { searchParams: Pro
   const canAdd = ctx.has("create", "organisation");
   return (
     <>
-      <PageHeader title={tr("Organisation")} description={tr("Everything here is optional. A company with three branches doesn't need regions, brands or partners.")} actions={ctx.has("configure", "organisation") ? <ButtonLink href="/organisation/branding">{tr("Logo and colour")}</ButtonLink> : undefined} />
+      <PageHeader title={tr("Organisation")} description={tr("Everything here is optional. A company with three branches doesn't need regions, brands or partners.")} actions={ctx.has("configure", "organisation") ? <><ButtonLink href="/organisation/profile">{tr("Company profile")}</ButtonLink><ButtonLink href="/organisation/branding">{tr("Logo and colour")}</ButtonLink></> : undefined} />
       <Flash ok={ok} err={err} />
       <div className="grid gap-3 lg:grid-cols-2">
         {SECTIONS.map((s) => {

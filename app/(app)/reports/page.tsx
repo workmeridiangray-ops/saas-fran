@@ -3,7 +3,7 @@ import Link from "next/link";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { guard } from "@/lib/guard";
-import { PageHeader, Panel, StateMessage, Status, TableWrap, Td, Th } from "@/components/ui";
+import { ButtonLink, PageHeader, Panel, StateMessage, Status, TableWrap, Td, Th } from "@/components/ui";
 import { addSchedule, removeSchedule } from "./actions";
 import { deleteCustomReport } from "./custom-actions";
 import { DATASETS } from "@/lib/rules/report-builder";
@@ -43,7 +43,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const canExport = (res: string) => ctx.has("export", res as never);
   return (
     <>
-      <PageHeader title={tr("Reports & exports")} description={tr("Everything here respects your permissions and branch scope. Exports download as CSV.")} />
+      <PageHeader title={tr("Reports & exports")} description={tr("Everything here respects your permissions and branch scope. Exports download as CSV.")} actions={<ButtonLink href="/reports/compare" variant="primary">{tr("Compare")}</ButtonLink>} />
       <Flash ok={ok} err={err} />
       <h2 className="mb-1 text-sm font-semibold text-muted">{tr("Branch comparison")} <span className="font-normal">{tr("(open items now; inspection score is the 90-day average)")}</span></h2>
       {rows.length === 0 ? <StateMessage title={tr("No branches to compare")}>{tr("Add branches to see them side by side.")}</StateMessage> : (
