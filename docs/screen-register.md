@@ -64,4 +64,5 @@ See "What isn't built, and why" in the README.
 | 9 | Portal trade, campaigns, industry tools | `tests/e2e/24-portal-trade.mjs`, `25-campaigns.mjs`, `26-industry.mjs` |
 | 10 | Time clock → approval → pay run → export | `tests/e2e/27-payroll.mjs` |
 | 11 | Checklist → review → sent back → approved | `tests/e2e/28-checklists.mjs` |
+| 13 | Correcting a form after an error on a slow device | `tests/e2e/29-retyping.mjs` |
 | 12 | Every screen in Spanish | `tests/e2e/15-language.mjs`, `lib/i18n.test.ts` |
