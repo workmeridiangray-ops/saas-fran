@@ -3,7 +3,8 @@ import { until, BASE, addBranch, expect, fetchIn, inviteAndJoin, open, ownerWith
 console.log("Time clock and payroll: clock in and out, corrections, approval, terminal punches, rates, pay run, export");
 const { browser, page: p, errors } = await open(); const CO = `Pay Co ${Date.now()}`; let emp, acc, cid, run; const e1 = uniq("payemp");
 const click = (x, n) => x.getByRole("button", { name: n, exact: true }).click(), see = (x, t) => x.getByText(t).first().waitFor();
-const now = new Date(), y = now.getUTCFullYear(), m = now.getUTCMonth(), iso = (d) => d.toISOString().slice(0, 10), first = iso(new Date(Date.UTC(y, m - 1, 1))), day = iso(new Date(Date.UTC(y, m - 1, 10)));
+const [y, mm] = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).split("-").map(Number), m = mm - 1,   // the company's month, which for a few hours isn't UTC's
+  iso = (d) => d.toISOString().slice(0, 10), first = iso(new Date(Date.UTC(y, m - 1, 1))), day = iso(new Date(Date.UTC(y, m - 1, 10)));
 await step("a team: an employee at one branch and an accountant", async () => {
   await ownerWithCompany(p, uniq("pay"), "Pat Owner", CO); await addBranch(p, "Pier", "PR1"); [{ id: cid }] = await q("select id from companies where name = $1", [CO]);
   await q("insert into roles(company_id, name, grants) values ($1, 'Accounts', '[{\"resource\":\"people\",\"actions\":[\"view\",\"sensitive\",\"approve\",\"pay\"]}]')", [cid]); ({ page: emp } = await inviteAndJoin(p, browser, e1, "Eli Employee", "Employee")); ({ page: acc } = await inviteAndJoin(p, browser, uniq("payacc"), "Ada Accounts", "Accounts"));

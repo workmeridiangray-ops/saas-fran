@@ -61,7 +61,7 @@ export async function moveStatement(f: FormData) {
       if (to === "issued") {
         if (!(days >= 1 && days <= 120)) fail("Payment terms must be between 1 and 120 days.");
         const number = (await db.one<{ n: string }>("select app.next_number($1,'royalty','ROY') n", [ctx.companyId]))!.n;
-        await db.q("update statements set status = 'issued', number = $2, due_date = current_date + $3::int where id = $1", [id, number, days]);
+        await db.q("update statements set status = 'issued', number = $2, due_date = app.today(company_id) + $3::int where id = $1", [id, number, days]);
       } else await db.q("update statements set status = $2, review_reason = coalesce(nullif($3,''), review_reason) where id = $1", [id, to, reason]);
     });
   });

@@ -9,7 +9,7 @@ import { Field, FormCard, Select } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
 import { Alert, PageHeader, Panel, StateMessage, Status, type Tone } from "@/components/ui";
-import { dateLocale, fmtDate, titleCase } from "@/lib/format";
+import { dateLocale, fmtDate, titleCase, todayIn } from "@/lib/format";
 
 export const generateMetadata = pageTitle("Roster & leave");
 const LTONE: Record<string, Tone> = { pending: "info", approved: "ok", rejected: "danger", cancelled: "neutral" };
@@ -18,7 +18,7 @@ export default async function Roster({ searchParams }: { searchParams: Promise<{
   await loadLocale();
   const ctx = await requireCtx(); const denied = guard(ctx, "people", { module: "people", what: tr("the roster") }); if (denied) return denied;
   const { tab = "week", week, ok, err } = await searchParams;
-  const base = week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? new Date(week + "T00:00:00Z") : new Date(); const monday = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate() - ((base.getUTCDay() + 6) % 7)));
+  const base = week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? new Date(week + "T00:00:00Z") : new Date(todayIn(ctx.company.timezone) + "T00:00:00Z"); const monday = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate() - ((base.getUTCDay() + 6) % 7)));
   const days = Array.from({ length: 7 }, (_, i) => new Date(monday.getTime() + i * 86_400_000)); const iso = (d: Date) => d.toISOString().slice(0, 10);
   const edit = ctx.has("edit", "people"), approve = ctx.has("approve", "people");
   const d = await asUser(ctx.user.id, async (db) => ({

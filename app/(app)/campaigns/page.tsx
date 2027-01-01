@@ -8,7 +8,7 @@ import { Flash } from "@/components/ui/flash";
 import { ButtonLink, PageHeader, Panel, StateMessage, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
 import { phase, span } from "@/lib/rules/campaigns";
 import { formatMinor } from "@/lib/rules/money";
-import { dateLocale, fmtDate } from "@/lib/format";
+import { dateLocale, fmtDate, todayIn } from "@/lib/format";
 
 export const generateMetadata = pageTitle("Campaigns");
 const TONE: Record<string, Tone> = { Draft: "neutral", "In review": "warn", Upcoming: "info", Running: "ok", Ended: "warn", Closed: "neutral" };
@@ -17,7 +17,7 @@ interface Row { id: string; name: string; status: string; starts_on: string; end
 export default async function Campaigns({ searchParams }: { searchParams: Promise<{ tab?: string; month?: string; ok?: string; err?: string }> }) {
   await loadLocale();
   const ctx = await requireCtx(); const denied = guard(ctx, "marketing", { module: "marketing", what: tr("campaigns") }); if (denied) return denied;
-  const { tab = "list", ok, err, ...sp } = await searchParams, today = new Date().toLocaleDateString("en-CA", { timeZone: ctx.company.timezone }), month = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month ?? "") ? sp.month! : today.slice(0, 7);
+  const { tab = "list", ok, err, ...sp } = await searchParams, today = todayIn(ctx.company.timezone), month = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month ?? "") ? sp.month! : today.slice(0, 7);
   const rows = await asUser(ctx.user.id, (db) => db.q<Row>(`select c.id, c.name, c.status, to_char(c.starts_on,'YYYY-MM-DD') starts_on, to_char(c.ends_on,'YYYY-MM-DD') ends_on, c.budget_minor, x.* from campaigns c left join lateral (select count(*)::int branches, count(*) filter (where status = 'accepted')::int joined, count(results_at)::int reported, count(*) filter (where change_status = 'requested')::int waiting, sum(leads) leads, sum(sales_minor) sales, sum(spend_minor) spend from campaign_branches b where b.campaign_id = c.id) x on true where c.company_id = $1 order by c.starts_on desc limit 300`, [ctx.companyId]));
   const money = (n: string | number | null) => (n === null ? "—" : formatMinor(Number(n), ctx.company.currency)), [y, m] = month.split("-").map(Number) as [number, number], days = new Date(Date.UTC(y, m, 0)).getUTCDate(), other = (d: number) => new Date(Date.UTC(y, m - 1 + d, 1)).toISOString().slice(0, 7);
   const link = (k: string, l: string) => <Link key={k} href={`/campaigns?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${tab === k ? "border-brand bg-brand-soft font-medium" : "border-line bg-surface hover:bg-sunken"}`}>{l}</Link>;

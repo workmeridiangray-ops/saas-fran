@@ -1,4 +1,4 @@
-import { BASE, expect, open, ownerWithCompany, q, step, summary, uniq } from "./helpers.mjs";
+import { localDay, BASE, expect, open, ownerWithCompany, q, step, summary, uniq } from "./helpers.mjs";
 
 console.log("Franchise: public enquiry -> pipeline -> checks -> territory -> approval -> agreement -> active partner");
 const { browser, page: owner, errors } = await open();
@@ -69,7 +69,7 @@ await step("rejecting really rejects, with the reason on record", async () => {
 }, owner);
 await step("draft the agreement with its fee schedule, then sign it", async () => {
   await owner.goto(appUrl); const f = owner.locator('form:has(button:has-text("Draft agreement"))');
-  const start = new Date(Date.now() - 86400000).toISOString().slice(0, 10), end = new Date(Date.now() + 5 * 365 * 86400000).toISOString().slice(0, 10);
+  const start = localDay(-1), end = localDay(5 * 365);
   await f.locator('input[name="start"]').fill(start); await f.locator('input[name="end"]').fill(end); await f.locator('input[name="fee"]').fill("25000.00"); await f.locator('input[name="deposit"]').fill("5000.00"); await f.getByRole("button", { name: "Draft agreement" }).click();
   await owner.getByText("Agreement drafted with its fee schedule.").waitFor(); await owner.getByText("$25,000.00").first().waitFor();
   await owner.getByRole("button", { name: "Record as signed" }).click(); await owner.getByText(/Signed\./).waitFor();
@@ -80,7 +80,7 @@ await step("fees can be recorded as paid; waiving needs a reason", async () => {
   const dep = owner.locator("tr", { hasText: "Deposit" }); await dep.getByRole("button", { name: "Waive" }).click(); await owner.getByText("Say why it is waived.").waitFor();
 }, owner);
 await step("a renewal is the next version; only one at a time", async () => {
-  const end = new Date(Date.now() + 8 * 365 * 86400000).toISOString().slice(0, 10);
+  const end = localDay(8 * 365);
   await owner.locator('input[name="end"]').fill(end); await owner.getByRole("button", { name: "Draft renewal" }).click(); await owner.getByText("Renewal drafted as the next version.").waitFor(); await owner.getByText(/version 2/).first().waitFor();
 }, owner);
 await step("termination needs a reason, frees the territory and lists the branches to wind down", async () => {

@@ -1,4 +1,4 @@
-import { dateLocale } from "@/lib/format";
+import { dateLocale, fmtDateTime } from "@/lib/format";
 import { loadLocale, pageTitle, tr } from "@/lib/t";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -25,15 +25,15 @@ export default async function CommandCentre({ searchParams }: { searchParams: Pr
       pending: await db.q<{ id: string; title: string; amount_minor: string; branch: string | null }>("select r.id, r.title, r.amount_minor, b.name branch from approval_requests r left join branches b on b.id = r.branch_id where r.company_id=$1 and r.status='pending' and r.requester_id <> $2 order by r.created_at limit 5", [ctx.companyId, uid]),
       pendingTotal: await n("select coalesce(sum(amount_minor),0) n from approval_requests where company_id=$1 and status='pending'", [ctx.companyId]),
       branches: await db.q<{ status: string }>("select status from branches where company_id=$1", [ctx.companyId]),
-      overdueActions: has("inspections") ? await n("select count(*) n from corrective_actions where company_id=$1 and status = 'open' and due_at < current_date", [ctx.companyId]) : 0,
+      overdueActions: has("inspections") ? await n("select count(*) n from corrective_actions where company_id=$1 and status = 'open' and due_at < app.today($1)", [ctx.companyId]) : 0,
       openActions: has("inspections") ? await n("select count(*) n from corrective_actions where company_id=$1 and status <> 'verified'", [ctx.companyId]) : 0,
       avgScore: has("inspections") ? (await db.one<{ a: string | null }>("select round(avg(score),0) a from inspections where company_id=$1 and status='completed' and completed_at > now() - interval '30 days'", [ctx.companyId]))?.a ?? null : null,
       toVerify: has("inspections") ? await n("select count(*) n from findings where company_id=$1 and status = 'fixed_pending_verification'", [ctx.companyId]) : 0,
-      licences: has("assets") ? await db.q<{ name: string; expires_on: string }>("select name, expires_on from licences where company_id=$1 and expires_on < current_date + 30 order by expires_on limit 3", [ctx.companyId]) : [],
+      licences: has("assets") ? await db.q<{ name: string; expires_on: string; gone: boolean }>("select name, expires_on, expires_on < app.today($1) gone from licences where company_id=$1 and expires_on < app.today($1) + 30 order by expires_on limit 3", [ctx.companyId]) : [],
       unacked: has("documents") ? await n("select count(*) n from documents d where d.company_id=$1 and d.status='published' and not exists (select 1 from acknowledgements a where a.document_id=d.id and a.version=d.current_version and a.user_id=$2)", [ctx.companyId, uid]) : 0,
       training: has("training") ? await n("select count(*) n from enrolments where company_id=$1 and user_id=$2 and status <> 'passed'", [ctx.companyId, uid]) : 0,
       urgentTickets: has("tickets") ? await n("select count(*) n from tickets where company_id=$1 and status in ('open','in_progress') and priority in ('high','urgent')", [ctx.companyId]) : 0,
-      dues: has("royalties") ? await db.q<{ number: string; due_date: string }>("select s.number, s.due_date from statements s where s.company_id=$1 and s.status='issued' and s.due_date < current_date and app.statement_outstanding(s.id) > 0 limit 3", [ctx.companyId]) : [],
+      dues: has("royalties") ? await db.q<{ number: string; due_date: string }>("select s.number, s.due_date from statements s where s.company_id=$1 and s.status='issued' and s.due_date < app.today($1) and app.statement_outstanding(s.id) > 0 limit 3", [ctx.companyId]) : [],
       lowStock: has("stock") ? await n("select count(*) n from stock_reorder r left join stock_levels l on l.branch_id = r.branch_id and l.item_id = r.item_id where r.company_id=$1 and coalesce(l.qty,0) <= r.reorder_point", [ctx.companyId]) : 0,
       people: await n("select count(*) n from public.company_people($1)", [ctx.companyId]),
     };
@@ -45,7 +45,7 @@ export default async function CommandCentre({ searchParams }: { searchParams: Pr
   if (d.overdueActions) items.push({ tone: "danger", label: tr("Overdue"), text: tr("{0} corrective action{1} past due", d.overdueActions, d.overdueActions > 1 ? tr("s are") : tr(" is")), href: "/inspections?tab=actions" });
   if (d.toVerify) items.push({ tone: "warn", label: tr("To verify"), text: tr("{0} fix{1} waiting for independent verification", d.toVerify, d.toVerify > 1 ? "es" : ""), href: "/inspections?tab=actions" });
   for (const x of d.dues) items.push({ tone: "danger", label: tr("Unpaid"), text: tr("Royalty statement {0} is past its due date", x.number), href: "/royalties?tab=statements" });
-  for (const l of d.licences) items.push({ tone: new Date(l.expires_on) < new Date() ? "danger" : "warn", label: new Date(l.expires_on) < new Date() ? tr("Expired") : tr("Due soon"), text: `${l.name} ${new Date(l.expires_on) < new Date() ? tr("expired") : tr("expires")} ${new Date(l.expires_on).toLocaleDateString(dateLocale())}`, href: "/assets?tab=licences" });
+  for (const l of d.licences) items.push({ tone: l.gone ? "danger" : "warn", label: l.gone ? tr("Expired") : tr("Due soon"), text: `${l.name} ${l.gone ? tr("expired") : tr("expires")} ${new Date(l.expires_on).toLocaleDateString(dateLocale())}`, href: "/assets?tab=licences" });
   if (d.unacked) items.push({ tone: "warn", label: tr("Read & confirm"), text: tr("{0} document{1} your acknowledgement", d.unacked, d.unacked > 1 ? tr("s need") : tr(" needs")), href: "/knowledge" });
   if (d.training) items.push({ tone: "info", label: tr("Training"), text: tr("{0} course{1} assigned to you", d.training, d.training > 1 ? "s" : ""), href: "/training" });
   if (d.urgentTickets) items.push({ tone: "warn", label: tr("Urgent"), text: tr("{0} high-priority ticket{1} open", d.urgentTickets, d.urgentTickets > 1 ? "s" : ""), href: "/tickets" });
@@ -63,7 +63,7 @@ export default async function CommandCentre({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title={tr("Command centre")} description={tr("What needs attention across your network, and what to do next.")} updated={new Date().toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" })} />
+      <PageHeader title={tr("Command centre")} description={tr("What needs attention across your network, and what to do next.")} updated={fmtDateTime(new Date(), ctx.company.timezone)} />
       <Flash ok={ok} err={err} />
       {(firstUse || d.people <= 1) && (
         <Panel title={tr("Getting started")} className="mb-3 max-w-prose">

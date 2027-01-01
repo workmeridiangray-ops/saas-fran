@@ -101,3 +101,5 @@ export const fetchIn = (page, path) => page.evaluate(async (p) => {
 }, path);
 /** Waits for something that becomes true shortly, such as a form being filled back in after an error. */
 export async function until(check, what, ms = 8000) { const end = Date.now() + ms; while (!(await check())) { if (Date.now() > end) throw new Error(what); await new Promise((r) => setTimeout(r, 50)); } }
+/** A date n days from today (YYYY-MM-DD) where the test companies are, which for part of the day is not the UTC date. */
+export const localDay = (n = 0) => new Date(Date.now() + n * 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" });

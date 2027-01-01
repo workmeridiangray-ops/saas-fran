@@ -11,17 +11,17 @@ import { Flash } from "@/components/ui/flash";
 import { PageHeader, StateMessage, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
 import { formatMinor } from "@/lib/rules/money";
 import { lastMonth } from "@/lib/rules/time";
-import { fmtDate, titleCase } from "@/lib/format";
+import { fmtDate, titleCase, todayIn } from "@/lib/format";
 
 export const generateMetadata = pageTitle("Payroll");
 const RUN: Record<string, Tone> = { draft: "neutral", approved: "info", paid: "ok", cancelled: "neutral" };
 export default async function Payroll({ searchParams }: { searchParams: Promise<{ tab?: string; ok?: string; err?: string }> }) {
   await loadLocale();
   const ctx = await requireCtx(); const denied = guard(ctx, "people", { action: "sensitive", module: "payroll", what: tr("payroll") }); if (denied) return denied;
-  const { tab = "runs", ok, err } = await searchParams, today = new Date().toLocaleDateString("en-CA", { timeZone: ctx.company.timezone }), [first, last] = lastMonth(today);
+  const { tab = "runs", ok, err } = await searchParams, today = todayIn(ctx.company.timezone), [first, last] = lastMonth(today);
   const d = await asUser(ctx.user.id, async (db) => ({ people: await memberOptions(db, ctx.companyId),
     runs: await db.q<{ id: string; number: string; from_date: string; to_date: string; status: string; people: number; gross: string | null }>("select r.id, r.number, r.from_date, r.to_date, r.status, count(l.user_id)::int people, sum(l.gross_minor) gross from pay_runs r left join pay_lines l on l.run_id = r.id where r.company_id = $1 group by r.id order by r.from_date desc, r.created_at desc limit 100", [ctx.companyId]),
-    rates: await db.q<{ id: string; who: string | null; kind: string; rate_minor: string; effective_from: string; current: boolean }>("select r.id, p.name who, r.kind, r.rate_minor, r.effective_from, r.effective_from = (select max(x.effective_from) from pay_rates x where x.company_id = r.company_id and x.user_id = r.user_id and x.effective_from <= current_date) as current from pay_rates r left join public.company_people($1) p on p.user_id = r.user_id where r.company_id = $1 order by p.name, r.effective_from desc", [ctx.companyId]),
+    rates: await db.q<{ id: string; who: string | null; kind: string; rate_minor: string; effective_from: string; current: boolean }>("select r.id, p.name who, r.kind, r.rate_minor, r.effective_from, r.effective_from = (select max(x.effective_from) from pay_rates x where x.company_id = r.company_id and x.user_id = r.user_id and x.effective_from <= app.today(r.company_id)) as current from pay_rates r left join public.company_people($1) p on p.user_id = r.user_id where r.company_id = $1 order by p.name, r.effective_from desc", [ctx.companyId]),
     rules: (await db.one<{ overtime_after_minutes: number; overtime_multiplier: string; leave_minutes_per_day: number }>("select * from pay_settings where company_id = $1", [ctx.companyId])) ?? { overtime_after_minutes: 2400, overtime_multiplier: "1.5", leave_minutes_per_day: 0 } }));
   const link = (k: string, l: string) => <Link key={k} href={`/payroll?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${tab === k ? "border-brand bg-brand-soft font-medium" : "border-line bg-surface hover:bg-sunken"}`}>{l}</Link>, money = (n: string | number | null) => formatMinor(Number(n ?? 0), ctx.company.currency);
   return (

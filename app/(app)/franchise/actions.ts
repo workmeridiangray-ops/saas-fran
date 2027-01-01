@@ -108,7 +108,7 @@ async function settle(f: FormData, as: "paid" | "waived") {
   const ctx = await requireCtx(); const id = uuid(f, "id"), agreement = uuid(f, "agreement_id");
   return run(back(agreement), back(agreement), as === "paid" ? "Fee recorded as paid." : "Fee waived.", async () => {
     if (as === "waived" && str(f, "note").length < 3) fail("Say why it is waived.");
-    await asUser(ctx.user.id, (db) => db.q("update agreement_fees set status = $2, paid_on = case when $2 = 'paid' then coalesce(nullif($3,'')::date, current_date) end, note = nullif($4,'') where id = $1 and status = 'due'", [id, as, dt(f, "paid_on"), str(f, "note")]));
+    await asUser(ctx.user.id, (db) => db.q("update agreement_fees set status = $2, paid_on = case when $2 = 'paid' then coalesce(nullif($3,'')::date, app.today(company_id)) end, note = nullif($4,'') where id = $1 and status = 'due'", [id, as, dt(f, "paid_on"), str(f, "note")]));
   });
 }
 

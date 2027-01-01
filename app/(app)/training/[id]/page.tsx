@@ -37,7 +37,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
         <div className="space-y-2">
           {c.lesson && <Panel title={tr("Lesson")}><article className="max-w-prose whitespace-pre-wrap text-base leading-relaxed">{c.lesson}</article></Panel>}
           {e ? (
-            e.status === "passed" && !expired ? <Alert tone="ok" title={tr("You passed with {0}%", e.score)}>{e.expires_at ? tr("Valid until {0}.", fmtDate(e.expires_at)) : tr("This certification doesn't expire.")}</Alert> : (
+            e.status === "passed" && !expired ? <Alert tone="ok" title={tr("You passed with {0}%", e.score)}>{e.expires_at ? tr("Valid until {0}.", fmtDate(e.expires_at, ctx.company.timezone)) : tr("This certification doesn't expire.")}</Alert> : (
               <Panel title={expired ? tr("Your certification expired: retake the quiz") : tr("Quiz")}>
                 {e.status === "failed" && <p className="mb-1 text-sm text-danger">{tr("Your last score was {0}%. You need {1}%. {2} attempt{3} left.", e.score, c.pass_mark, attemptsLeft(c.max_attempts, e.attempts), attemptsLeft(c.max_attempts, e.attempts) === 1 ? "" : "s")}</p>}
                 {attemptsLeft(c.max_attempts, e.attempts) === 0 ? <p className="text-sm">{tr("You've used all your attempts. Ask your manager to reassign the course.")}</p> : (

@@ -1,3 +1,4 @@
+import { todayIn } from "@/lib/format";
 import { loadLocale, pageTitle, tr } from "@/lib/t";
 import Link from "next/link";
 import { asUser } from "@/lib/db";
@@ -24,7 +25,7 @@ export default async function NewInspection({ searchParams }: { searchParams: Pr
         <Select label={tr("Branch")} name="branch_id" options={o.branches.map((b) => ({ value: b.id, label: b.name }))} />
         <Select label={tr("Template")} name="template_id" options={o.templates.map((t) => ({ value: t.id, label: t.name }))} />
         <Select label={tr("Inspector")} name="inspector_id" defaultValue={ctx.user.id} options={o.people.map((p) => ({ value: p.user_id, label: p.name }))} />
-        <Field label={tr("Date")} name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} />
+        <Field label={tr("Date")} name="date" type="date" required defaultValue={todayIn(ctx.company.timezone)} />
         <div className="flex gap-1"><SubmitButton pending={tr("Scheduling…")}>{tr("Schedule")}</SubmitButton><Link href="/inspections" className="inline-flex min-h-touch items-center px-2 text-sm font-medium text-brand">{tr("Cancel")}</Link></div>
       </form></FormCard>
     </>

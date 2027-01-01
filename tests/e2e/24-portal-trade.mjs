@@ -1,4 +1,4 @@
-import { BASE, PW, addBranch, db, expect, lastMailLink, newUser, open, ownerWithCompany, q, step, summary, uniq } from "./helpers.mjs";
+import { localDay, BASE, PW, addBranch, db, expect, lastMailLink, newUser, open, ownerWithCompany, q, step, summary, uniq } from "./helpers.mjs";
 
 console.log("Portal trade: delivery dates, invoices matched to receipts, sealed quotes, files");
 const { browser, page: p, errors } = await open(); const CO = `Trade Co ${Date.now()}`, sup = uniq("trsup"), con = uniq("trcon"), pdf = { name: "invoice.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 test") }; let s, c, cid, po;
@@ -15,7 +15,7 @@ await step("a buyer with an order, a supplier and a contractor", async () => {
   s = await join(sup, "Sid Supplier", "supplier", "ColdTech"); c = await join(con, "Cal Contractor", "contractor");
 }, p);
 await step("the supplier gives a delivery date and the buyer sees it", async () => {
-  const d = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10); await s.getByLabel("Delivery date for order PO-9").fill(d); await s.getByRole("button", { name: "Save date" }).click(); await s.getByText("Delivery date saved.").waitFor(); await p.goto(BASE + "/purchasing/orders/" + po); await p.getByText("Delivery expected").waitFor();
+  const d = localDay(5); await s.getByLabel("Delivery date for order PO-9").fill(d); await s.getByRole("button", { name: "Save date" }).click(); await s.getByText("Delivery date saved.").waitFor(); await p.goto(BASE + "/purchasing/orders/" + po); await p.getByText("Delivery expected").waitFor();
 }, p);
 await step("the supplier sends an invoice with a file; billing more than the order is refused", async () => {
   await s.getByRole("link", { name: "Invoices" }).click(); const f = async (n, a, file) => { await s.getByLabel("Your invoice number").fill(n); await s.getByLabel("Invoice date").fill("2026-06-01"); await s.getByLabel(/^Amount/).fill(a); if (file) await s.locator("input[type=file]").setInputFiles(file); await s.getByRole("button", { name: "Send invoice" }).click(); };

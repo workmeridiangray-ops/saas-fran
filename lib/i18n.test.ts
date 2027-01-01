@@ -1,3 +1,4 @@
+import { titleCase } from "@/lib/format";
 import { readdirSync, readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -39,6 +40,12 @@ describe("Spanish covers the app", () => {
   it("has every phrase on a server-rendered screen, page title and email", () => { expect(screen.size).toBeGreaterThan(1500); expect(missing(screen, ES)).toEqual([]); });
   it("has every phrase in components that run in the browser", () => { expect(browser.size).toBeGreaterThan(50); expect(missing(browser, ES_CLIENT)).toEqual([]); });
   it("has every action result and every refusal, from the code and the database", () => { expect(message.size).toBeGreaterThan(600); expect(missing(message, ES_MESSAGES, ES)).toEqual([]); });
+  it("has Spanish for every status, kind and reason the database can hold", () => {
+    const sql = readdirSync("supabase/migrations").map((f) => readFileSync("supabase/migrations/" + f, "utf8")).join("\n"), words = new Set<string>(["purchase"]);
+    for (const m of sql.matchAll(/\b(status|stage|kind|priority|severity|frequency|reason|outcome|problem|operating_model|industry)\s+in\s*\(([^()]*)\)/g)) for (const w of m[2]!.matchAll(/'([a-z_]+)'/g)) words.add(w[1]!);
+    const unseen = new Set(["checkbox", "link", "select", "invitation", "verify_email"]);      // settings and tokens, never shown by these names
+    expect([...words].filter((w) => !unseen.has(w)).map(titleCase).filter((w) => !(w in ES)).sort()).toEqual([]);
+  });
   it("is never asked for before the reader's language is known (no tr() at the top of a file)", () => { expect(early).toEqual([]); });
   it("uses only gaps the English has, and is never blank", () => {
     const gaps = (s: string): string[] => s.match(/\{\d+\}/g) ?? [];

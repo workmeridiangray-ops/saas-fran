@@ -1,8 +1,8 @@
-import { BASE, addBranch, expect, inviteAndJoin, open, ownerWithCompany, q, step, summary, uniq } from "./helpers.mjs";
+import { localDay, BASE, addBranch, expect, inviteAndJoin, open, ownerWithCompany, q, step, summary, uniq } from "./helpers.mjs";
 
 console.log("Industry tools: food safety, print and service jobs, printers, returns, notices, batches");
 const { browser, page: p, errors } = await open(); const CO = `Ind Co ${Date.now()}`, I = BASE + "/industry"; let emp; const png = { name: "proof.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
-const click = (x, n) => x.getByRole("button", { name: n, exact: true }).click(), see = (x, t) => x.getByText(t).first().waitFor(), day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const click = (x, n) => x.getByRole("button", { name: n, exact: true }).click(), see = (x, t) => x.getByText(t).first().waitFor(), day = localDay;
 await step("a restaurant company sees its own tools first", async () => {
   await ownerWithCompany(p, uniq("ind"), "Ida Owner", CO); await addBranch(p, "Pier", "PR1"); await addBranch(p, "Hill", "HL1"); const e = uniq("indemp"); ({ page: emp } = await inviteAndJoin(p, browser, e, "Eli Employee", "Employee")); await q("update memberships set branch_ids = array(select id from branches where company_id = m.c and code = 'PR1') from (select id c from companies where name = $1) m where company_id = m.c and user_id = (select id from identity.users where email = $2)", [CO, e]);
   await p.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Industry tools" }).click(); await p.getByRole("heading", { name: "Other tools" }).waitFor(); expect((await p.locator("main li a").first().innerText()).startsWith("Food safety"), "food safety isn't first");

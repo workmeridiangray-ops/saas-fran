@@ -62,4 +62,13 @@ select t.as_user(:mgr); select t.check('two hours came from the terminal', (sele
 select t.as_user(:emp); select clock_in(:'cid', 'eeee1111-2222-0000-0000-000000000001'); select clock_out(:'cid', 0, ''); select t.as_user(null);
 select t.check('a terminal that was offline can report an earlier shift', (select result from app.device_punch(:'cid', 'P1', '1007', now() - interval '30 hours', 'toggle', 'l1')) = 'in' and (select result from app.device_punch(:'cid', 'P1', '1007', now() - interval '26 hours', 'toggle', 'l2')) = 'out');
 select pg_sleep(1.1); select t.as_user(:emp); select clock_in(:'cid', 'eeee1111-2222-0000-0000-000000000001'); select t.denied('time can''t be added over a shift in progress', format($$select time_fix(%L, null, %L, 'eeee1111-2222-0000-0000-000000000001', now() - interval '10 minutes', now() + interval '30 seconds', 0, 'over the top')$$, :'cid', :emp));
+-- "Today" is where the company is. These two zones are 26 hours apart, so at any moment at least one is on a different date from the server.
+select t.as_user(null); create temp table zones as select z, (now() at time zone z)::date d from unnest(array['Etc/GMT+12','Pacific/Kiritimati']) z;
+update companies set timezone = 'Etc/GMT+12' where id = :'cid'; select t.check('a company far behind has its own date', app.today(:'cid') = (select d from zones where z = 'Etc/GMT+12'));
+update companies set timezone = 'Pacific/Kiritimati' where id = :'cid'; select t.check('so does one far ahead', app.today(:'cid') = (select d from zones where z = 'Pacific/Kiritimati'));
+create function pg_temp.why(stmt text) returns text language plpgsql as $$ begin execute stmt; return ''; exception when others then return sqlerrm; end $$;
+create function pg_temp.ends_today(c uuid, zone text) returns text language plpgsql as $$ declare r uuid; msg text; begin
+  update companies set timezone = zone where id = c; perform t.as_user('eeee1111-0000-0000-0000-000000000004'); r := pay_run_create(c, app.today(c) - 3, app.today(c)); perform t.as_user('eeee1111-0000-0000-0000-000000000001');
+  msg := pg_temp.why(format('select pay_run_approve(%L, 0)', r)); perform pay_run_cancel(r, 'Only a test'); perform t.as_user(null); return msg; end $$;
+select t.check('pay can''t be approved on the last day of its period, wherever the company is', pg_temp.ends_today(:'cid', z) like '%hasn''t finished%') from zones;
 select t.as_user(null); select 'payroll tests passed' as result;

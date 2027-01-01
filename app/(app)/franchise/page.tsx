@@ -10,7 +10,7 @@ import { Flash } from "@/components/ui/flash";
 import { ButtonLink, PageHeader, StateMessage, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
 import { STAGES, STAGE_LABEL, daysUntil, type Stage } from "@/lib/rules/franchise";
 import { formatMinor } from "@/lib/rules/money";
-import { fmtDate, titleCase } from "@/lib/format";
+import { fmtDate, titleCase, todayIn } from "@/lib/format";
 
 export const generateMetadata = pageTitle("Franchise");
 const ATONE: Record<string, Tone> = { draft: "neutral", in_review: "info", signed: "info", active: "ok", expired: "neutral", terminated: "danger" };
@@ -18,7 +18,7 @@ const ATONE: Record<string, Tone> = { draft: "neutral", in_review: "info", signe
 export default async function Franchise({ searchParams }: { searchParams: Promise<{ tab?: string; ok?: string; err?: string }> }) {
   await loadLocale();
   const ctx = await requireCtx(); const denied = guard(ctx, "franchise", { module: "franchise", what: tr("the franchise pipeline") }); if (denied) return denied;
-  const { tab = "pipeline", ok, err } = await searchParams; const today = new Date().toISOString().slice(0, 10);
+  const { tab = "pipeline", ok, err } = await searchParams; const today = todayIn(ctx.company.timezone);
   const d = await asUser(ctx.user.id, async (db) => ({
     apps: await db.q<{ id: string; name: string; stage: Stage; territory: string | null; created_at: string; blocked: string }>("select a.id, a.name, a.stage, t.name territory, a.created_at, (select count(*) from applicant_checks c where c.applicant_id = a.id and c.status in ('open','received','rejected')) blocked from applicants a left join territories t on t.id = a.territory_id where a.company_id = $1 order by a.created_at desc", [ctx.companyId]),
     territories: await db.q<{ id: string; name: string; status: string; reserved_until: string | null; applicant: string | null; partner: string | null; region: string | null }>("select t.id, t.name, t.status, t.reserved_until::text, a.name applicant, p.name partner, r.name region from territories t left join applicants a on a.id = t.reserved_for left join franchise_partners p on p.id = t.partner_id left join regions r on r.id = t.region_id where t.company_id = $1 order by t.name", [ctx.companyId]),

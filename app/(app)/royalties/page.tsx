@@ -10,7 +10,7 @@ import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
 import { Alert, PageHeader, Panel, StateMessage, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
 import { formatMinor } from "@/lib/rules/money";
-import { fmtDate, titleCase } from "@/lib/format";
+import { fmtDate, titleCase, todayIn } from "@/lib/format";
 
 export const generateMetadata = pageTitle("Sales & royalties");
 const TONE: Record<string, Tone> = { draft: "neutral", in_review: "info", approved: "ok", issued: "warn", void: "neutral" };
@@ -28,7 +28,7 @@ export default async function Royalties({ searchParams }: { searchParams: Promis
     statements: await db.q<{ id: string; number: string | null; period: string; status: string; royalty_minor: string; due_date: string | null; branch: string; partner: string; outstanding: string }>("select s.id, s.number, s.period::text, s.status, s.royalty_minor, s.due_date::text, b.name branch, p.name partner, case when s.status = 'issued' then app.statement_outstanding(s.id) else s.royalty_minor end::text outstanding from statements s join branches b on b.id = s.branch_id join franchise_partners p on p.id = s.partner_id where s.company_id = $1 order by s.period desc, b.name limit 200", [ctx.companyId]),
     payments: await db.q<{ id: string; partner: string; amount_minor: string; received_on: string; reference: string; allocated: string }>("select pp.id, p.name partner, pp.amount_minor, pp.received_on::text, pp.reference, coalesce((select sum(amount_minor) from payment_allocations a where a.payment_id = pp.id),0)::text allocated from partner_payments pp join franchise_partners p on p.id = pp.partner_id where pp.company_id = $1 order by pp.received_on desc limit 100", [ctx.companyId]),
   }));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(ctx.company.timezone);
   const aged = { current: 0, d30: 0, d60: 0, d90: 0 };
   for (const s of d.statements) if (s.status === "issued" && Number(s.outstanding) > 0 && s.due_date) {
     const late = Math.floor((new Date(today).getTime() - new Date(s.due_date).getTime()) / 86_400_000);
@@ -36,7 +36,7 @@ export default async function Royalties({ searchParams }: { searchParams: Promis
   }
   const tabLink = (k: string, l: string) => <Link key={k} href={`/royalties?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${tab === k ? "border-brand bg-brand-soft font-medium" : "border-line bg-surface hover:bg-sunken"}`}>{l}</Link>;
   const ruleText = (r: (typeof d.rules)[number]) => r.type === "fixed" ? tr("Fixed {0}", m(r.fixed_minor!)) : r.type === "percent" ? tr("{0}% of net sales", (r.rate_bp! / 100).toFixed(2)) : tr("{0}% of net sales, minimum {1}", (r.rate_bp! / 100).toFixed(2), m(r.minimum_minor!));
-  const month = new Date().toISOString().slice(0, 7);
+  const month = todayIn(ctx.company.timezone).slice(0, 7);
   return (
     <>
       <PageHeader title={tr("Sales & royalties")} description={tr("Franchise partners pay your brand. This is separate from your own SaaS subscription.")} /><Flash ok={ok} err={err} />

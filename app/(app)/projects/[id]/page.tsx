@@ -14,7 +14,7 @@ import { Alert, PageHeader, Panel, Status } from "@/components/ui";
 import { overBudget, readiness, type ProjectItem } from "@/lib/rules/projects";
 import { CATEGORY_LABEL, type Category } from "@/lib/templates/opening";
 import { formatMinor } from "@/lib/rules/money";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, todayIn } from "@/lib/format";
 
 interface Row { id: string; category: Category; title: string; required: boolean; requires_evidence: boolean; assignee_id: string | null; due_on: string | null; status: ProjectItem["status"]; blocker_note: string | null; evidence_note: string | null; cost_minor: string }
 
@@ -28,7 +28,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     return p ? { p, items: await db.q<Row>("select id, category, title, required, requires_evidence, assignee_id, due_on::text, status, blocker_note, evidence_note, cost_minor::text from project_items where project_id = $1 order by category, created_at", [id]), people: await memberOptions(db, ctx.companyId) } : null;
   });
   if (!d) notFound(); const { p } = d; const open = p.status === "planning" || p.status === "in_progress";
-  const r = readiness(d.items.map((i) => ({ id: i.id, category: i.category, title: i.title, required: i.required, status: i.status, costMinor: Number(i.cost_minor), dueOn: i.due_on })), new Date().toISOString().slice(0, 10));
+  const r = readiness(d.items.map((i) => ({ id: i.id, category: i.category, title: i.title, required: i.required, status: i.status, costMinor: Number(i.cost_minor), dueOn: i.due_on })), todayIn(ctx.company.timezone));
   const m = (n: number | string) => formatMinor(Number(n), ctx.company.currency); const over = overBudget(Number(p.budget_minor), r.spentMinor);
   const cats = Object.keys(CATEGORY_LABEL) as Category[]; const people = d.people.map((x) => ({ value: x.user_id, label: x.name }));
   return (
@@ -40,7 +40,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         <Panel title={tr("Readiness")}><p className="text-3xl font-semibold tabular-nums">{r.pct}%</p><div role="progressbar" aria-valuenow={r.pct} aria-valuemin={0} aria-valuemax={100} aria-label={tr("Required items finished")} className="mt-1 h-1 w-full overflow-hidden rounded-full bg-sunken"><div className="h-full bg-brand" style={{ width: `${r.pct}%` }} /></div>
           <p className="mt-1 text-sm text-muted">{tr("{0} of {1} required items finished{2}", r.requiredDone, r.requiredTotal, r.overdue ? tr(" · {0} overdue", r.overdue) : "")}</p></Panel>
         <Panel title={tr("Budget")}><p className="text-2xl font-semibold tabular-nums">{m(r.spentMinor)}</p><p className="text-sm text-muted">{tr("of {0}", Number(p.budget_minor) ? m(p.budget_minor) : tr("no budget set"))}</p>{over && <div className="mt-1"><Status tone="danger">{tr("Over budget by {0}", m(r.spentMinor - Number(p.budget_minor)))}</Status></div>}</Panel>
-        <Panel title={tr("Launch")}>{p.status === "launched" ? <p className="text-sm">{tr("Launched {0}.", fmtDate(p.launched_at))}</p> : r.canLaunch ? (ctx.has("approve", "projects") ? <form action={launchProject}><input type="hidden" name="id" value={id} /><SubmitButton pending={tr("Launching…")}>{tr("Approve and launch")}</SubmitButton><p className="mt-1 text-xs text-muted">{tr("Marks the branch active.")}</p></form> : <p className="text-sm">{tr("Ready. Waiting for someone with launch approval.")}</p>) : <><Alert tone="warn" title={tr("Not ready to launch")}><ul className="list-disc pl-3">{r.reasons.map((x) => <li key={x}>{trMessage(x)}</li>)}</ul></Alert></>}</Panel>
+        <Panel title={tr("Launch")}>{p.status === "launched" ? <p className="text-sm">{tr("Launched {0}.", fmtDate(p.launched_at, ctx.company.timezone))}</p> : r.canLaunch ? (ctx.has("approve", "projects") ? <form action={launchProject}><input type="hidden" name="id" value={id} /><SubmitButton pending={tr("Launching…")}>{tr("Approve and launch")}</SubmitButton><p className="mt-1 text-xs text-muted">{tr("Marks the branch active.")}</p></form> : <p className="text-sm">{tr("Ready. Waiting for someone with launch approval.")}</p>) : <><Alert tone="warn" title={tr("Not ready to launch")}><ul className="list-disc pl-3">{r.reasons.map((x) => <li key={x}>{trMessage(x)}</li>)}</ul></Alert></>}</Panel>
       </div>
       <div className="space-y-3">
         {cats.map((c) => { const rows = d.items.filter((i) => i.category === c); if (!rows.length) return null; const s = r.byCategory[c]!; return (

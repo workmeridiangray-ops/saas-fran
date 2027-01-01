@@ -12,7 +12,7 @@ import { Flash } from "@/components/ui/flash";
 import { Alert, PageHeader, Panel, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
 import { daysUntil, nextStart } from "@/lib/rules/franchise";
 import { formatMinor } from "@/lib/rules/money";
-import { fmtDate, titleCase } from "@/lib/format";
+import { fmtDate, titleCase, todayIn } from "@/lib/format";
 
 const TONE: Record<string, Tone> = { draft: "neutral", in_review: "info", signed: "info", active: "ok", expired: "neutral", terminated: "danger" };
 
@@ -29,7 +29,7 @@ export default async function AgreementPage({ params, searchParams }: { params: 
       others: await db.q<{ id: string; name: string }>("select id, name from franchise_partners where company_id = $1 and id <> $2 and stage in ('approved','active') order by name", [ctx.companyId, g.partner_id]),
       versions: await db.q<{ id: string; number: string; version: number; status: string }>("select id, number, version, status from agreements where (renewal_of = $1 or id = (select renewal_of from agreements where id = $1)) order by version", [id]) } : null;
   });
-  if (!d) notFound(); const { g } = d; const today = new Date().toISOString().slice(0, 10); const approve = ctx.has("approve", "franchise"); const edit = ctx.has("edit", "franchise");
+  if (!d) notFound(); const { g } = d; const today = todayIn(ctx.company.timezone); const approve = ctx.has("approve", "franchise"); const edit = ctx.has("edit", "franchise");
   const m = (n: number | string) => formatMinor(Number(n), ctx.company.currency); const left = daysUntil(g.end_date, today);
   const act = (a: (f: FormData) => Promise<never>, label: string, variant: "primary" | "secondary" | "danger" = "primary") => <form action={a}><input type="hidden" name="id" value={id} /><SubmitButton variant={variant} pending="…">{label}</SubmitButton></form>;
   return (

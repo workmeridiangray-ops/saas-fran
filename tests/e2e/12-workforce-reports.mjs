@@ -1,10 +1,10 @@
-import { BASE, addBranch, expect, fetchIn, inviteAndJoin, open, ownerWithCompany, q, step, summary, uniq } from "./helpers.mjs";
+import { localDay, BASE, addBranch, expect, fetchIn, inviteAndJoin, open, ownerWithCompany, q, step, summary, uniq } from "./helpers.mjs";
 
 console.log("Saved views, density, report schedules and history, rosters and leave");
 const { browser, page: owner, errors } = await open();
 const CO = `Crew Co ${Date.now()}`; const ownerEmail = uniq("crewowner"), empEmail = uniq("crewemp"); let emp;
 const cron = () => fetch(BASE + "/api/cron/renewals", { method: "POST", headers: { Authorization: "Bearer test-cron-secret-0123456789" } }).then((r) => r.json());
-const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const day = localDay;
 
 await step("a company with two branches and an employee", async () => {
   await ownerWithCompany(owner, ownerEmail, "Cora Owner", CO); await addBranch(owner, "Harbour Cafe", "HC1"); await addBranch(owner, "Hill Cafe", "HL1");
@@ -35,7 +35,7 @@ await step("a report can be scheduled; it is emailed once a day with the data at
 });
 await step("rostering: a shift appears for the employee only on their own roster", async () => {
   await owner.goto(BASE + "/roster"); const f = owner.locator('form:has(button:has-text("Add shift"))'); await f.getByLabel("Branch").selectOption({ label: "Harbour Cafe" }); await f.getByLabel("Person").selectOption({ label: "Eddie Employee" });
-  const monday = await owner.evaluate(() => { const d = new Date(); const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7))); return m.toISOString().slice(0, 10); });
+  const monday = await owner.evaluate((today) => { const d = new Date(today + "T00:00:00Z"); const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7))); return m.toISOString().slice(0, 10); }, localDay());
   await f.locator('input[name="day"]').fill(monday); await f.getByRole("button", { name: "Add shift" }).click(); await owner.getByText("Shift added.").waitFor();
   await emp.goto(BASE + "/roster"); await emp.getByText("Eddie Employee").first().waitFor(); expect(await emp.getByRole("button", { name: "Add shift" }).count() === 0, "an employee can add shifts");
 });

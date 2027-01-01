@@ -101,7 +101,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
         <Panel title={tr("Pending invitations")}>
           {d.invites.length === 0 ? <p className="text-sm text-muted">{tr("No pending invitations.")}</p> : (
             <ul className="divide-y divide-line">{d.invites.map((i) => (
-              <li key={i.id} className="flex items-center justify-between gap-1 py-1 text-sm"><span>{i.email}<span className="block text-xs text-muted">{tr("{0} · expires {1}", tr(i.role), fmtDate(i.expires_at))}</span></span>
+              <li key={i.id} className="flex items-center justify-between gap-1 py-1 text-sm"><span>{i.email}<span className="block text-xs text-muted">{tr("{0} · expires {1}", tr(i.role), fmtDate(i.expires_at, ctx.company.timezone))}</span></span>
                 {canInvite && <form action={revokeInvitation}><input type="hidden" name="id" value={i.id} /><SubmitButton variant="secondary" pending="…">{tr("Withdraw")}</SubmitButton></form>}</li>))}</ul>
           )}
         </Panel>

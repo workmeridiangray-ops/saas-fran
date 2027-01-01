@@ -12,7 +12,7 @@ import { Flash } from "@/components/ui/flash";
 import { Alert, ButtonLink, PageHeader, Panel, Status, TableWrap, Td, Th } from "@/components/ui";
 import { phase, type Step } from "@/lib/rules/campaigns";
 import { formatMinor } from "@/lib/rules/money";
-import { fmtDate, titleCase } from "@/lib/format";
+import { fmtDate, titleCase, todayIn } from "@/lib/format";
 
 export default async function CampaignPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   await loadLocale();
@@ -23,7 +23,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
     return { c, parts: await db.q<{ id: string; branch_id: string; branch: string; status: string; change_status: string; done: Record<string, unknown>; leads: number | null; sales_minor: string | null; spend_minor: string | null; results_at: string | null }>("select p.*, b.name branch from campaign_branches p join branches b on b.id = p.branch_id where p.campaign_id = $1 order by b.name", [id]),
       enquiries: await db.q<{ id: string; name: string; contact: string; note: string; status: string; branch_id: string | null }>("select id, name, contact, note, status, branch_id from campaign_enquiries where campaign_id = $1 order by (status in ('won','lost')), created_at desc limit 200", [id]) };
   });
-  if (!d) notFound(); const { c, parts } = d, today = new Date().toLocaleDateString("en-CA", { timeZone: ctx.company.timezone }), p = phase(c, today), live = c.status === "approved" || c.status === "closed", money = (n: string | null) => (n === null ? "—" : formatMinor(Number(n), ctx.company.currency));
+  if (!d) notFound(); const { c, parts } = d, today = todayIn(ctx.company.timezone), p = phase(c, today), live = c.status === "approved" || c.status === "closed", money = (n: string | null) => (n === null ? "—" : formatMinor(Number(n), ctx.company.currency));
   const mayApprove = c.status === "in_review" && ctx.has("approve", "marketing") && (c.created_by !== ctx.user.id || c.sole), branchOpts = parts.map((x) => ({ value: x.branch_id, label: x.branch }));
   return (
     <>

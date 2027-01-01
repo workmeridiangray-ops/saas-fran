@@ -16,3 +16,5 @@ export function zonedToIso(local: string, tz: string): string {
   const asLocal = Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute"));
   return new Date(guess - (asLocal - guess)).toISOString();
 }
+/** Today's date (YYYY-MM-DD) where the company is, which near midnight is not the server's date. */
+export const todayIn = (timeZone: string, now = new Date()) => now.toLocaleDateString("en-CA", { timeZone });

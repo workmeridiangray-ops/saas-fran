@@ -1,7 +1,7 @@
-import { BASE, addBranch, expect, inviteAndJoin, open, ownerWithCompany, q, step, summary, uniq } from "./helpers.mjs";
+import { localDay, BASE, addBranch, expect, inviteAndJoin, open, ownerWithCompany, q, step, summary, uniq } from "./helpers.mjs";
 
 console.log("Campaigns: brief -> approval -> branch joins and adapts -> proof -> results -> comparison");
-const { browser, page: p, errors } = await open(); const CO = `Camp Co ${Date.now()}`, NAME = "Summer menu"; let mk, bm, url; const today = new Date().toISOString().slice(0, 10), later = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10), png = { name: "poster.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
+const { browser, page: p, errors } = await open(); const CO = `Camp Co ${Date.now()}`, NAME = "Summer menu"; let mk, bm, url; const today = localDay(), later = localDay(9), png = { name: "poster.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
 await step("a marketer and a branch manager join", async () => {
   await ownerWithCompany(p, uniq("camp"), "Cy Owner", CO); await addBranch(p, "Pier", "PR1"); await addBranch(p, "Hill", "HL1"); const [{ id: cid }] = await q("select id from companies where name = $1", [CO]);
   await q("insert into roles(company_id, name, grants) values ($1, 'Marketing', '[{\"resource\":\"marketing\",\"actions\":[\"view\",\"create\",\"edit\"]},{\"resource\":\"branches\",\"actions\":[\"view\"]}]')", [cid]);
