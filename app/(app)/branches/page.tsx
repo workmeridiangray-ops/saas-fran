@@ -20,10 +20,10 @@ export default async function BranchesPage({ searchParams }: { searchParams: Pro
   const rows = await asUser(ctx.user.id, (db) => db.q<{ id: string; name: string; code: string; status: BranchStatus; ownership: string; region: string | null; brand: string | null; partner: string | null; open_tasks: string; last_score: string | null }>(
     `select b.id, b.name, b.code, b.status, b.ownership, r.name region, br.name brand, p.name partner,
             (select count(*) from tasks t where t.branch_id = b.id and t.status in ('open','in_progress','blocked')) open_tasks,
-            (select score from inspections i where i.branch_id = b.id and i.status = 'completed' order by completed_at desc limit 1) last_score
+            (select score from inspections i where i.branch_id = b.id and i.status = 'completed' and not i.set_aside order by completed_at desc limit 1) last_score
        from branches b left join regions r on r.id = b.region_id left join brands br on br.id = b.brand_id left join franchise_partners p on p.id = b.partner_id
       where b.company_id = $1 and ($2 = '' or b.status = $2)
-        and ($3 = '' or b.name ilike '%'||$3||'%' or b.code ilike '%'||$3||'%' or coalesce(r.name,'') ilike '%'||$3||'%' or coalesce(br.name,'') ilike '%'||$3||'%' or coalesce(p.name,'') ilike '%'||$3||'%')
+        and ($3 = '' or b.name ilike '%'||$3||'%' or b.code ilike '%'||$3||'%' or coalesce(r.name,'') ilike '%'||$3||'%' or coalesce(br.name,'') ilike '%'||$3||'%' or coalesce(p.name,'') ilike '%'||$3||'%' or exists (select 1 from unnest(b.services) s where s ilike '%'||$3||'%'))
       order by ${order} limit 300`, [ctx.companyId, status, q]));
   const total = await asUser(ctx.user.id, async (db) => Number((await db.one<{ n: string }>("select count(*) n from branches where company_id = $1", [ctx.companyId]))!.n));
   const sortHref = (s: string) => `/branches?${new URLSearchParams({ ...(q && { q }), ...(status && { status }), sort: s })}`;

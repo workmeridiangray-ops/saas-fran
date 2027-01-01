@@ -26,7 +26,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     `select b.id, b.name, b.status,
        (select count(*) from tasks t where t.branch_id = b.id and t.status in ('open','in_progress','blocked')) open_tasks,
        (select count(*) from tasks t where t.branch_id = b.id and t.status in ('open','in_progress','blocked') and t.due_at < now()) overdue_tasks,
-       (select round(avg(score)) from inspections i where i.branch_id = b.id and i.status = 'completed' and i.completed_at > now() - interval '90 days') score,
+       (select round(avg(score)) from inspections i where i.branch_id = b.id and i.status = 'completed' and not i.set_aside and i.completed_at > now() - interval '90 days') score,
        (select count(*) from findings f where f.branch_id = b.id and f.status <> 'verified') open_findings,
        (select count(*) from tickets k where k.branch_id = b.id and k.status in ('open','in_progress')) open_tickets
      from branches b where b.company_id = $1 and b.status <> 'closed' order by b.name`, [ctx.companyId]));

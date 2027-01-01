@@ -13,6 +13,11 @@ export async function saveHours(f: FormData) {
     for (const n of [1, 2, 3, 4, 5, 6, 7]) { const o = str(f, `o${n}`), c = str(f, `c${n}`); if (!o !== !c) fail("Give both an opening and a closing time, or leave the day empty."); if (o && o === c) fail("Opening and closing can't be the same time.");
       await db.q("insert into branch_hours(company_id, branch_id, weekday, opens, closes) values ($1,$2,$3,$4,$5) on conflict (branch_id, weekday) do update set opens = excluded.opens, closes = excluded.closes", [company, id, n, o || null, c || null]); } });
 }
+export async function saveServices(f: FormData) {
+  return change(f, "Services saved.", async (db, _company, id) => {
+    const list = [...new Map(str(f, "services").split(/[\n,;]/).map((s) => s.trim().slice(0, 60)).filter(Boolean).map((s) => [s.toLowerCase(), s])).values()]; if (list.length > 30) fail("List up to 30 services.");
+    await db.q("update branches set services = $2 where id = $1", [id, list]); });
+}
 export async function addContact(f: FormData) {
   return change(f, "Contact added.", async (db, company, id) => {
     const name = str(f, "contact_name"); if (name.length < 2) fail("Enter the contact's name."); if (!str(f, "contact_phone") && !str(f, "contact_email")) fail("Give a phone number or an email address.");

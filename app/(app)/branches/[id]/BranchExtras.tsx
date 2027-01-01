@@ -2,15 +2,16 @@ import { tr } from "@/lib/t";
 import { asUser } from "@/lib/db";
 import type { Ctx } from "@/lib/ctx";
 import { Panel } from "@/components/ui";
-import { Field } from "@/components/ui/fields";
+import { Field, TextArea } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { dateLocale, todayIn } from "@/lib/format";
 import { formatMinor } from "@/lib/rules/money";
-import { addContact, removeContact, saveHours, saveTarget } from "./actions";
+import { Attachments } from "@/components/records/Attachments";
+import { addContact, removeContact, saveHours, saveServices, saveTarget } from "./actions";
 
 const box = "min-h-touch w-full rounded-md border border-line-strong bg-surface px-1 text-sm";
 /** Opening hours, contacts and sales targets: what people look up about a branch. */
-export async function BranchExtras({ ctx, branch, canEdit }: { ctx: Ctx; branch: { id: string; timezone: string }; canEdit: boolean }) {
+export async function BranchExtras({ ctx, branch, canEdit }: { ctx: Ctx; branch: { id: string; timezone: string; services: string[] }; canEdit: boolean }) {
   const sales = ctx.has("view", "sales") || ctx.has("view", "royalties");
   const d = await asUser(ctx.user.id, async (db) => ({
     hours: await db.q<{ weekday: number; opens: string | null; closes: string | null }>("select weekday, to_char(opens, 'HH24:MI') opens, to_char(closes, 'HH24:MI') closes from branch_hours where branch_id = $1", [branch.id]),
@@ -35,6 +36,11 @@ export async function BranchExtras({ ctx, branch, canEdit }: { ctx: Ctx; branch:
         {d.targets.length === 0 ? <p className="text-sm text-muted">{tr("None yet.")}</p> : <ul className="divide-y divide-line">{d.targets.map((t) => <li key={t.month} className="py-1 text-sm"><span className="flex justify-between gap-1"><span className="first-letter:uppercase">{monthName(t.month)}</span><span className="num font-medium">{money(t.sales_minor)}</span></span>{sales && <span className="block text-xs text-muted">{t.actual === null ? tr("No sales reported yet") : tr("{0} reported, {1}% of target", money(t.actual), Math.round((Number(t.actual) / Number(t.sales_minor)) * 100))}</span>}</li>)}</ul>}
         {canEdit && <form action={saveTarget} className="mt-1.5 space-y-1 border-t border-line pt-1.5"><input type="hidden" name="id" value={branch.id} /><div className="grid gap-1 2xl:grid-cols-2"><Field label={tr("Month")} name="month" type="month" required defaultValue={todayIn(branch.timezone).slice(0, 7)} /><Field label={tr("Sales target ({0})", ctx.company.currency)} name="target" inputMode="decimal" required /></div><SubmitButton variant="secondary">{tr("Save target")}</SubmitButton></form>}
       </Panel>
+      <Panel title={tr("Services here")}>
+        {branch.services.length === 0 ? <p className="text-sm text-muted">{tr("None yet.")}</p> : <ul className="flex flex-wrap gap-1">{branch.services.map((s) => <li key={s} className="rounded-md border border-line bg-canvas px-1 py-0.5 text-sm">{s}</li>)}</ul>}
+        {canEdit && <form action={saveServices} className="mt-1.5 space-y-1 border-t border-line pt-1.5"><input type="hidden" name="id" value={branch.id} /><TextArea label={tr("What this branch offers")} name="services" rows={3} defaultValue={branch.services.join("\n")} hint={tr("One on each line, such as Delivery or Parking. You can search branches by these.")} /><SubmitButton variant="secondary">{tr("Save services")}</SubmitButton></form>}
+      </Panel>
+      <Attachments ctx={ctx} table="branches" id={branch.id} back={`/branches/${branch.id}`} title={tr("Branch documents")} canUpload={canEdit} />
     </div>
   );
 }

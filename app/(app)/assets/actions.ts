@@ -34,6 +34,10 @@ export async function renewLicence(f: FormData) {
     await asUser(ctx.user.id, (db) => db.q("update licences set expires_on = $2 where id = $1", [id, exp]));
   });
 }
+export async function moveAsset(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id");
+  return run(`/assets/${id}`, `/assets/${id}`, "Moved. The new branch has been told.", async () => { const to = str(f, "branch_id"); if (!to) fail("Choose the branch it's going to."); await asUser(ctx.user.id, (db) => db.q("select public.move_asset($1, $2, $3)", [id, to, str(f, "note")])); });
+}
 const day = (f: FormData, k: string) => { const v = str(f, k); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null; };
 export async function addPlan(f: FormData) {
   const ctx = await requireCtx(); const asset = uuid(f, "asset_id"), at = `/assets/${asset}`;

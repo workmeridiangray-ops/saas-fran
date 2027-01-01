@@ -1,5 +1,6 @@
 import { loadLocale, pageTitle, tr } from "@/lib/t";
 import Link from "next/link";
+import { STAGE } from "@/lib/rules/incident";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { guard } from "@/lib/guard";
@@ -8,7 +9,7 @@ import { Field, FormCard } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { saveSla } from "./actions";
 import { SavedViews } from "@/components/ui/SavedViews";
-import { Button, ButtonLink, PageHeader, StateMessage, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
+import { Alert, Button, ButtonLink, PageHeader, StateMessage, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
 import { fmtDate, titleCase } from "@/lib/format";
 
 export const generateMetadata = pageTitle("Tickets");
@@ -27,14 +28,16 @@ export default async function Tickets({ searchParams }: { searchParams: Promise<
       <FormCard title={tr("Hours to resolve")}>{ctx.has("configure", "tickets") ? <form action={saveSla} className="space-y-2">{["urgent", "high", "normal", "low"].map((p) => <Field key={p} label={tr(titleCase(p))} name={`h:${p}`} type="number" min={1} defaultValue={String(pol.find((x) => x.priority === p)?.resolve_hours ?? "")} hint={tr("Leave blank for the default of {0} hours.", defaults[p])} />)}<SubmitButton>{tr("Save deadlines")}</SubmitButton></form> : <p className="text-sm text-muted">{tr("Only people who configure tickets can change these.")}</p>}</FormCard>
     </>);
   }
+  const live = await asUser(ctx.user.id, (db) => db.q<{ ticket_id: string; title: string; stage: string; declared_at: string }>("select ticket_id, title, stage, declared_at from major_incidents where company_id = $1 and stage <> 'over' order by declared_at desc", [ctx.companyId]));
   const rows = await asUser(ctx.user.id, (db) => db.q<{ id: string; number: string; title: string; kind: string; status: string; priority: string; branch: string | null; created_at: string; assignee: string | null; due_at: string | null; escalation_level: number }>(
     `select t.id, t.number, t.title, t.kind, t.status, t.priority, b.name branch, t.created_at, t.due_at, t.escalation_level, coalesce(nullif(p.display_name,''), p.email) assignee from tickets t left join branches b on b.id = t.branch_id left join profiles p on p.id = t.assignee_id
       where t.company_id = $1 and ($2 = '' or t.kind = $2) and ($3 = '' or t.status = $3) and ($4 = '' or t.title ilike '%'||$4||'%' or t.number ilike '%'||$4||'%')
       order by (t.status in ('resolved','closed')), array_position(array['urgent','high','normal','low'], t.priority), t.created_at desc limit 300`, [ctx.companyId, kind, status, q]));
   return (
     <>
-      <PageHeader title={ctx.terms.ticket?.plural ?? tr("Tickets")} description={tr("Internal requests, customer complaints and incidents, kept separate by type.")} actions={<>{ctx.has("configure", "tickets") && <ButtonLink href="/tickets?tab=sla">{tr("Deadlines")}</ButtonLink>}{ctx.has("create", "tickets") && <ButtonLink href="/tickets/new" variant="primary">{tr("Raise a ticket")}</ButtonLink>}</>} />
+      <PageHeader title={ctx.terms.ticket?.plural ?? tr("Tickets")} description={tr("Internal requests, customer complaints and incidents, kept separate by type.")} actions={<><ButtonLink href="/tickets/incidents">{tr("Major incidents")}</ButtonLink>{ctx.has("configure", "tickets") && <ButtonLink href="/tickets?tab=sla">{tr("Deadlines")}</ButtonLink>}{ctx.has("create", "tickets") && <ButtonLink href="/tickets/new" variant="primary">{tr("Raise a ticket")}</ButtonLink>}</>} />
       <Flash ok={ok} err={err} />
+      {live.length > 0 && <div className="mb-2 max-w-prose"><Alert tone="danger" title={tr("Major incidents now")}><ul>{live.map((m) => <li key={m.ticket_id}><Link className="inline-flex min-h-touch items-center font-medium text-brand underline" href={`/tickets/incidents/${m.ticket_id}`}>{m.title}</Link> · {tr(STAGE[m.stage]!)}</li>)}</ul></Alert></div>}
       <SavedViews ctx={ctx} page="/tickets" query={new URLSearchParams({ ...(kind && { kind }), ...(status && { status }), ...(q && { q }) }).toString()} />
       <form className="mb-2 flex flex-wrap items-end gap-1.5" role="search" aria-label={tr("Filter tickets")}>
         <div><label htmlFor="q" className="mb-0.5 block text-xs font-medium text-muted">{tr("Search")}</label><input id="q" name="q" defaultValue={q} className="min-h-touch rounded-md border border-line-strong bg-surface px-1.5 text-sm" /></div>

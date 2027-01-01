@@ -25,7 +25,7 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
   const { id } = await params; const { ok, err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
-    const b = await db.one<{ id: string; name: string; code: string; status: BranchStatus; ownership: string; timezone: string; address: { line1?: string; phone?: string }; brand_id: string | null; region_id: string | null; legal_entity_id: string | null; partner: string | null; created_at: string; custom: CustomValues; latitude: string | null; longitude: string | null }>(
+    const b = await db.one<{ id: string; name: string; code: string; status: BranchStatus; ownership: string; timezone: string; address: { line1?: string; phone?: string }; brand_id: string | null; region_id: string | null; legal_entity_id: string | null; partner: string | null; created_at: string; custom: CustomValues; services: string[]; latitude: string | null; longitude: string | null }>(
       "select b.*, p.name partner from branches b left join franchise_partners p on p.id = b.partner_id where b.id = $1", [id]);
     if (!b) return null;
     return {
@@ -50,6 +50,7 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
         actions={<>{b.status !== "closed" && ctx.has("archive", "branches") && <ButtonLink href={`/branches/${b.id}/close`} variant="danger">{b.status === "closing" ? tr("Continue closure") : tr("Review and close")}</ButtonLink>}</>} />
       <Flash ok={ok} err={err} />
       <div className="mb-3 flex flex-wrap items-center gap-2"><Status tone={TONE[b.status]}>{tr(BRANCH_LABEL[b.status])}</Status>{b.address.line1 && <a href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(b.address.line1)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-touch items-center text-sm font-medium text-brand">{tr("Find on a map")}</a>}<span className="text-sm text-muted">{tr("{0} open task{1}", d.tasks, d.tasks === 1 ? "" : "s")}</span>
+        {b.status === "suspended" && ctx.has("create", "projects") && ctx.modules.includes("projects") && <ButtonLink href={`/projects/new?template=reopening&branch=${b.id}`}>{tr("Start a reopening checklist")}</ButtonLink>}
         {canEdit && moves.map((to) => (
           <form key={to} action={moveBranch}><input type="hidden" name="id" value={b.id} /><input type="hidden" name="to" value={to} /><SubmitButton variant="secondary" pending="…">{tr({ opening: "Mark opening", active: b.status === "closing" ? "Cancel closure" : b.status === "suspended" ? "Reactivate" : "Mark active", suspended: "Suspend", closing: "Start closure", planned: "Mark planned", closed: "Close" }[to])}</SubmitButton></form>
         ))}

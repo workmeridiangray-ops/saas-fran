@@ -15,6 +15,15 @@ const common: TemplateItem[] = [
   { category: "other", title: "Launch announcement approved", required: false },
 ];
 export const OPENING_TEMPLATES: Record<string, { name: string; items: TemplateItem[] }> = {
+  reopening: { name: "Reopening a paused branch", items: [
+    { category: "site", title: "Building, power and water checked", required: true, evidence: true },
+    { category: "site", title: "Deep clean finished", required: true, evidence: true },
+    { category: "equipment", title: "Equipment switched on and tested", required: true },
+    { category: "licences", title: "Licences and insurance still valid", required: true, evidence: true },
+    { category: "recruitment", title: "Enough people rostered for the first week", required: true },
+    { category: "training", title: "Team up to date with changed procedures", required: true },
+    { category: "other", title: "Old stock counted and expired items thrown away", required: true },
+    { category: "other", title: "Customers told the reopening date", required: false }] },
   restaurants: { name: "Restaurant opening", items: [...common,
     { category: "fitout", title: "Kitchen fit-out inspected", required: true, evidence: true },
     { category: "equipment", title: "Refrigeration installed and holding safe temperatures", required: true, evidence: true },

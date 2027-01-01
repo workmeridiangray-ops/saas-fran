@@ -37,6 +37,16 @@ export async function commentTicket(f: FormData) {
   });
 }
 
+const branchIds = (f: FormData) => [...new Set(f.getAll("branch_ids").map(String).filter((u) => /^[0-9a-f-]{36}$/i.test(u)))];
+export async function declareIncident(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id");
+  return run(`/tickets/${id}`, `/tickets/incidents/${id}`, "Major incident declared. The affected branches have been told.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.declare_incident($1, $2, $3, $4)", [id, str(f, "impact"), branchIds(f), str(f, "lead_id") || ctx.user.id])); });
+}
+export async function updateIncident(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id");
+  return run(`/tickets/incidents/${id}`, `/tickets/incidents/${id}`, "Update sent to the affected branches.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.update_incident($1, $2, $3, $4)", [id, str(f, "stage"), str(f, "body"), str(f, "review")])); });
+}
+
 export async function saveSla(f: FormData) {
   const ctx = await requireCtx();
   return run("/tickets?tab=sla", "/tickets?tab=sla", "Response deadlines saved. They apply to tickets raised from now on.", async () => {

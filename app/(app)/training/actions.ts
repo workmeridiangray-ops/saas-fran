@@ -21,8 +21,8 @@ export async function createCourse(f: FormData) {
     let questions: Question[]; try { questions = parseQuiz(String(f.get("quiz") ?? "")); } catch (e) { return fail((e as Error).message); }
     const pass = Number(str(f, "pass_mark") || "80"), attempts = Number(str(f, "max_attempts") || "3"), validity = str(f, "validity_days");
     if (!(pass >= 1 && pass <= 100)) fail("The pass mark must be between 1 and 100."); if (!(attempts >= 1)) fail("Allow at least one attempt.");
-    await asUser(ctx.user.id, (db) => db.q("insert into courses(company_id, title, description, lesson, pass_mark, max_attempts, validity_days, questions) values ($1,$2,$3,$4,$5,$6,$7,$8)",
-      [ctx.companyId, title, str(f, "description"), String(f.get("lesson") ?? ""), pass, attempts, validity ? Number(validity) : null, JSON.stringify(questions)]));
+    await asUser(ctx.user.id, (db) => db.q("insert into courses(company_id, title, description, lesson, pass_mark, max_attempts, validity_days, questions, practical) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+      [ctx.companyId, title, str(f, "description"), String(f.get("lesson") ?? ""), pass, attempts, validity ? Number(validity) : null, JSON.stringify(questions), str(f, "practical")]));
   });
 }
 export async function assignCourse(f: FormData) {
@@ -46,6 +46,7 @@ export async function takeQuiz(f: FormData) {
       const c = await db.one<{ questions: Question[]; pass_mark: number; max_attempts: number; validity_days: number | null }>("select questions, pass_mark, max_attempts, validity_days from courses where id = $1", [course]);
       const e = await db.one<{ id: string; status: string; attempts: number }>("select id, status, attempts from enrolments where course_id = $1 and user_id = $2 for update", [course, ctx.user.id]);
       if (!c || !e) fail("This course isn't assigned to you.");
+      if (e!.status === "practical") fail("You've passed the quiz. A trainer still has to see you do it.");
       if (e!.status === "passed") fail("You've already passed this course.");
       if (attemptsLeft(c!.max_attempts, e!.attempts) === 0) fail("You've used all your attempts. Ask your manager to reassign the course.");
       const given = c!.questions.map((_, i) => { const v = str(f, `q${i}`); return v === "" ? undefined : Number(v); });
@@ -56,6 +57,12 @@ export async function takeQuiz(f: FormData) {
     });
   });
 }
+async function sign(f: FormData, ok: boolean) {
+  const ctx = await requireCtx(); const course = uuid(f, "course_id");
+  return run(`/training/${course}`, `/training/${course}`, ok ? "Signed off. They've passed the course." : "They've been told what to practise.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.sign_practical($1, $2, $3)", [uuid(f, "enrolment"), ok, str(f, "note")])); });
+}
+export async function signPractical(f: FormData) { return sign(f, true); }
+export async function notYet(f: FormData) { return sign(f, false); }
 const ids = (f: FormData, k: string) => [...new Set(f.getAll(k).map(String).filter((u) => /^[0-9a-f-]{36}$/i.test(u)))];
 export async function createPath(f: FormData) {
   const ctx = await requireCtx();

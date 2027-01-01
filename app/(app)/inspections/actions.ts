@@ -5,6 +5,16 @@ import { fail, run, str, uuid } from "@/lib/flash";
 import { parseItems, type TemplateItem } from "@/lib/rules/inspection";
 import { completeAs } from "@/lib/inspections-complete";
 
+export async function disputeInspection(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id");
+  return run(`/inspections/${id}`, `/inspections/${id}`, "Sent for review. You'll be told what is decided.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.dispute_inspection($1, $2)", [id, str(f, "reason")])); });
+}
+async function decide(f: FormData, aside: boolean) {
+  const ctx = await requireCtx(); const id = uuid(f, "id");
+  return run(`/inspections/${id}`, `/inspections/${id}`, aside ? "Result set aside. A new inspection is booked for a week from now." : "Result kept. Both people have been told why.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.decide_dispute($1, $2, $3)", [uuid(f, "dispute"), aside, str(f, "note")])); });
+}
+export async function keepResult(f: FormData) { return decide(f, false); }
+export async function setResultAside(f: FormData) { return decide(f, true); }
 export async function createTemplate(f: FormData) {
   const ctx = await requireCtx();
   return run("/inspections?tab=templates", "/inspections?tab=templates", "Inspection template saved.", async () => {
