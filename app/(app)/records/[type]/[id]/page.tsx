@@ -11,6 +11,7 @@ import { cancelRequest } from "@/app/(app)/approvals/actions";
 import { loadFields } from "@/lib/studio";
 import { nextStatuses } from "@/lib/rules/records";
 import { ACTION_LABEL, isVisible, showValue, type CustomValues } from "@/lib/rules/studio";
+import { ReadLayout } from "@/components/studio/ReadLayout";
 import { CustomFields } from "@/components/studio/CustomFields";
 import { Field, FormCard } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
@@ -49,12 +50,12 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
         <div className="mb-3 flex flex-wrap items-center gap-1"><span className="text-sm text-muted">{tr("Move to:")}</span>
           {moves.filter((s) => !gated(s)).map((s) => <form key={s} action={routed(s) ? askToMove : moveRecord}><input type="hidden" name="type" value={t.slug} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="to" value={s} /><button className="min-h-touch rounded-md border border-line-strong bg-surface px-2 text-sm font-medium hover:bg-sunken">{routed(s) ? tr("{0} (ask for approval)", s) : s}</button></form>)}{moves.some(gated) && <span className="text-sm text-muted">{tr("{0} needs someone who can approve records.", moves.filter(gated).join(", "))}</span>}</div>)}
       {canEdit ? (
-        <FormCard title={tr("Details")}>
+        <FormCard title={tr("Details")} className={t.layout ? "!max-w-none" : ""}>
           {/* keyed by the last change, so an automatic action never leaves an old value in the form to be saved back */}
           <form key={new Date(r.updated_at).getTime()} action={updateRecord} className="space-y-2"><Stamp v={r.stamp} /><input type="hidden" name="type" value={t.slug} /><input type="hidden" name="id" value={r.id} />
-            <Field label={tr("Title")} name="title" defaultValue={r.title} required maxLength={200} /><CustomFields defs={d.defs} values={r.custom} /><SubmitButton>{tr("Save changes")}</SubmitButton></form>
+            <Field label={tr("Title")} name="title" defaultValue={r.title} required maxLength={200} /><CustomFields defs={d.defs} values={r.custom} layout={t.layout} /><SubmitButton>{tr("Save changes")}</SubmitButton></form>
         </FormCard>
-      ) : <FormCard title={tr("Details")}><dl className="grid gap-x-3 gap-y-1 sm:grid-cols-2">{d.defs.filter((f) => isVisible(f, (k) => String(r.custom[k] ?? ""))).map((f) => <div key={f.key}><dt className="text-xs text-muted">{f.label}</dt><dd className="text-sm">{showValue(f, r.custom[f.key])}</dd></div>)}</dl></FormCard>}
+      ) : t.layout ? <FormCard title={tr("Details")} className="!max-w-none"><ReadLayout layout={t.layout} defs={d.defs} values={r.custom} /></FormCard> : <FormCard title={tr("Details")}><dl className="grid gap-x-3 gap-y-1 sm:grid-cols-2">{d.defs.filter((f) => isVisible(f, (k) => String(r.custom[k] ?? ""))).map((f) => <div key={f.key}><dt className="text-xs text-muted">{f.label}</dt><dd className="text-sm">{showValue(f, r.custom[f.key])}</dd></div>)}</dl></FormCard>}
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         {d.defs.some((f) => f.kind === "link" && r.custom[f.key]) && <Panel title={tr("Linked to")}><ul className="space-y-0.5 text-sm">{d.defs.filter((f) => f.kind === "link" && r.custom[f.key]).map((f) => <li key={f.key}><span className="text-muted">{f.label}: </span><Link className="text-brand underline" href={`/records/${f.link_slug}/${r.custom[f.key]}`}>{showValue(f, r.custom[f.key])}</Link></li>)}</ul></Panel>}
         {d.linked.length > 0 && <Panel title={tr("Linked from")}><ul className="space-y-0.5 text-sm">{d.linked.map((x) => <li key={x.id}><Link className="text-brand underline" href={`/records/${x.slug}/${x.id}`}>{x.number} · {x.title}</Link> <span className="text-muted">{x.plural} · {x.status}</span></li>)}</ul></Panel>}

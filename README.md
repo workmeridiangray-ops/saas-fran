@@ -7,7 +7,7 @@ Scope and design direction: [`docs/project-brief.md`](docs/project-brief.md) · 
 ## Status: ready for a closed pilot; three things need your accounts
 **Working and tested end to end** against a real database:
 
-- **Accounts:** sign-up with email confirmation, lockout, two-factor (TOTP + recovery codes), password reset, sessions, invitations, asking to join with a company code that a manager answers, single sign-on (OpenID Connect) with verified domains and an optional "required" mode.
+- **Accounts:** sign-up with email confirmation, lockout, two-factor (TOTP + recovery codes), password reset, sessions, invitations, asking to join with a company code that a manager answers, single sign-on (OpenID Connect or SAML 2.0) with verified domains and an optional "required" mode.
 - **Company set-up:** workspaces, onboarding with a 14-day trial, company profile, modules switched on or off, your own document numbering, a history of set-up changes, branches with opening hours, services, contacts, sales targets and a closure review, a page for each brand, region, legal entity, department and partner, your own logo and colour, announcements, a branch map, spreadsheet import (branches, people, suppliers, items, stock counts, past sales), a sample workspace to explore, people, custom roles, access by region, brand, branch and department.
 - **Daily work:** tasks (one-off, repeating, or waiting for another task) as a list, board or calendar; checklists you write yourself, with review and a list of the ones nobody sent; shift handover notes; approvals with multi-step routing, rules by amount, branch or department, and cover while someone is away; tickets with SLAs, escalation, and categories that send each one to the right department or person; major incidents; assets and licences.
 - **Lists and the command centre:** filter by brand, region, branch or department; sort and hide columns; saved views; preview a task or ticket beside the list; change several of them at once; recent records; a warning when someone else changed a record while you were editing it.
@@ -22,7 +22,7 @@ Scope and design direction: [`docs/project-brief.md`](docs/project-brief.md) · 
 - **Campaigns:** a central brief with deadlines and assets, each branch's opt-in, local changes with approval, budget and results.
 - **Customer feedback:** surveys with a link and a QR poster for each branch, results by branch, and low scores sent to the branch manager to deal with.
 - **Industry tools:** food safety, print jobs, printers, returns, product notices, training batches and service jobs.
-- **Your own set-up:** custom fields (with sections and "show only if" rules), renamed terms, your own record types with a status flow, links between records and actions when a status changes.
+- **Your own set-up:** custom fields (with sections and "show only if" rules), renamed terms, your own record types with a status flow, several approval steps in a row, links between records and actions when a status changes, and a page designer: drag text, pictures, links, figures, lists and reports into your own pages for everyone or chosen roles, and arrange the fields on a record's screen.
 - **Reports:** a builder over eleven areas plus your own record types, grouping with a chart, saved and scheduled reports, CSV exports with a log.
 - **Integrations:** API keys, a read API, endpoints for printers and time clocks, signed webhooks with a delivery log.
 - **Public website:** home, a page for each feature and industry, pricing, help, demonstration requests, product updates and a service status page.
@@ -77,11 +77,8 @@ None of these is half-wired: there is no screen or setting for them.
 |---|---|---|
 | Tax, social contributions and payslips | They differ by country, change every year and carry legal liability. | Approve the pay run and give its CSV to your payroll provider or accountant. |
 | Fingerprint or face recognition for the time clock | Privacy law treats biometric data as sensitive, and it can't be reissued if it leaks. The app never accepts or stores it. | Use a terminal that sends a staff number. If it matches fingerprints, that must stay inside the terminal. |
-| SAML sign-in | OpenID Connect is supported by the same major providers and is simpler to secure. | Create an OpenID Connect app in the provider. A customer whose provider only speaks SAML needs this added. |
 | Buying adverts, posting to social media, a customer CRM | The brief lists them as separately priced products. | Use the campaign's brief, assets and results here; publish with your existing tools. |
 | A full till (POS), school ERP, print-production or retail billing system | The brief rules them out as separate products. | Import a daily file from the till (`/import?kind=daily`) or monthly sales; the industry tools cover the branch's daily work around them. |
-| A designer for free-form page layouts | Sections and conditional fields cover ordering and showing fields without a layout that can break on a phone. | Group fields into sections in the studio. |
-| Several approval steps in a row on your own record types | One step is built: choose the statuses that need someone who can approve records. Multi-step routing depends on amounts and departments, which a free-form record may not have. | Use one status per step ("Checked", then "Signed off"), and have each change tell the next role. |
 
 ## Known limitations
 - Single region, single database. No read replicas or sharding.
@@ -93,6 +90,8 @@ None of these is half-wired: there is no screen or setting for them.
 - A survey link can be answered more than once from the same phone; nothing identifies the customer, so repeats can't be told apart.
 - PDFs are made by the browser's own print window, not by the server.
 - Card payments, refunds and single sign-on have been tested only against stand-ins, never the real services.
+- SAML: answers must be signed with SHA-256. Encrypted answers, signed requests and single logout are not supported.
+- The page designer uses a 12-column grid, so blocks line up but can't overlap; on a phone they follow each other in one column. It is for signed-in staff, not for public web pages.
 - Files are stored in Postgres (5 MB limit each). For heavy media use, move them to object storage.
 - Realtime updates aren't implemented; pages show fresh data on load or after an action.
 - Access can be limited by **region** (including the regions beneath it), **brand** and **branch**. A person must match every group you tick. A limit to a **department** covers tasks, tickets, purchasing and approvals, because only those belong to departments. Records that don't belong to a branch (company-wide tasks, for example) are invisible to anyone scoped below the whole company.

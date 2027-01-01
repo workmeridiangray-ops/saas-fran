@@ -26,6 +26,8 @@ function NavList({ ctx }: { ctx: Ctx }) {
     ...g, items: g.items.filter((i) => (ctx.has(i.action ?? "view", i.resource) || (!!i.or && ctx.has("view", i.or))) && (!i.module || ctx.modules.includes(i.module))),
   })).filter((g) => g.items.length > 0);
   if (ctx.recordTypes.length > 0 && ctx.has("view", "records")) groups.splice(Math.min(groups.length, 5), 0, { label: tr("Records"), items: ctx.recordTypes.map((r) => ({ label: r.plural, href: `/records/${r.slug}`, resource: "records" as const, icon: "ticks" })) });
+  const named = new Set([...ctx.recordTypes.map((r) => `/records/${r.slug}`), ...ctx.pages.map((p) => `/pages/${p.slug}`)]);   // the company's own words, never translated
+  if (ctx.pages.length > 0) groups.splice(1, 0, { label: tr("Your pages"), items: ctx.pages.map((p) => ({ label: p.title, href: `/pages/${p.slug}`, resource: "records" as const, icon: "book" })) });
   // Outside people see their portal and only the few screens their role allows.
   if (ctx.externalKind) {
     const allowed = ctx.externalKind === "contractor" ? ["/tasks"] : ctx.externalKind === "auditor" ? ["/inspections", "/tasks"] : [];
@@ -39,14 +41,14 @@ function NavList({ ctx }: { ctx: Ctx }) {
     <nav aria-label={tr("Main")} className="space-y-3">
       {groups.map((g) => (
         <div key={g.label}>
-          <p className="px-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-muted">{g.label === "Records" ? tr(g.label) : tr(g.label)}</p>
+          <p className="px-1 pb-0.5 text-xs font-semibold uppercase tracking-wide text-muted">{tr(g.label)}</p>
           <ul>
             {g.items.map((i) => {
               const Icon = ICONS[i.icon] ?? LayoutDashboard;
               return (
                 <li key={i.href}>
                   <Link href={i.href} className="flex min-h-touch items-center gap-1.5 rounded-md px-1.5 text-sm text-ink hover:bg-sunken">
-                    <Icon aria-hidden size={16} className="text-muted" />{(i.term && ctx.terms[i.term]?.plural) || (g.label === "Records" ? tr(i.label) : tr(i.label))}
+                    <Icon aria-hidden size={16} className="text-muted" />{(i.term && ctx.terms[i.term]?.plural) || (named.has(i.href) ? i.label : tr(i.label))}
                   </Link>
                 </li>
               );

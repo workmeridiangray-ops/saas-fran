@@ -26,3 +26,9 @@ export async function runSpec(userId: string, companyId: string, spec: ReportSpe
 export async function runSpecCsv(userId: string, companyId: string, spec: ReportSpec) {
   const r = await runSpec(userId, companyId, spec); return { csv: toCsv(r.headers, r.rows), rows: r.rows.length };
 }
+/** How many rows a dataset has for this person, optionally with one status. */
+export async function countRows(db: Db, companyId: string, dataset: string, status?: string): Promise<number | null> {
+  const d = await resolveDataset(db, companyId, dataset); if (!d) return null;
+  const q = buildQuery({ dataset, columns: [d.def.cols[0]!.id], filters: { status } }, [], undefined, d.def);
+  return (await db.one<{ n: number }>(`select count(*)::int n from (${q.sql}) x`, [companyId, ...q.params]))!.n;
+}

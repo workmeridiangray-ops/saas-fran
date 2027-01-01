@@ -70,7 +70,9 @@ A customer sets this up under **People → Single sign-on**; you have nothing to
 2. They add their email domain, publish the DNS TXT record shown, and press Check. Until a domain is proved, nobody can sign in this way.
 3. They choose Allowed or Required, and whether new people are added with a role or refused unless invited.
 
-When it's required, company owners can still use a password, so a broken provider can't lock everyone out. SAML isn't supported.
+When it's required, company owners can still use a password, so a broken provider can't lock everyone out. 
+
+OpenID Connect and SAML 2.0 both work. For SAML the customer pastes their provider's metadata, or its address, and gives their provider ours: `APP_URL/api/auth/saml/metadata`. Changing `APP_URL` changes that address, so every SAML customer would have to update their provider. Answers must be signed with SHA-256; encrypted answers, signed requests and single logout aren't supported. Signing certificates expire: the settings page shows the date, and saving the provider's new metadata replaces the old one. A refused answer is logged as `[saml]` with the reason, never with its contents.
 
 ## Offline inspections
 Inspectors open `/offline` once while connected and save their inspections. The page then opens without a connection (it needs HTTPS). Answers and photos stay in that browser until they sync, so clearing its data before syncing loses them. If someone else finished the same inspection first, theirs stands and the device says so.

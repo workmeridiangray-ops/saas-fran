@@ -24,12 +24,12 @@ export default async function NewRecord({ params, searchParams }: { params: Prom
     <>
       <PageHeader title={tr("Add {0}", d.t.singular.toLowerCase())} description={tr("It starts as {0}.", d.t.statuses[0])} />
       <Flash err={err} />
-      <FormCard>
+      <FormCard className={d.t.layout ? "!max-w-none" : ""}>
         <form action={createRecord} className="space-y-2">
           <input type="hidden" name="type" value={d.t.slug} />
           <Field label={tr("Title")} name="title" required maxLength={200} />
           <Select label={tr("Branch")} name="branch_id" options={d.branches.map((b) => ({ value: b.id, label: b.name }))} placeholder={tr("Not tied to a branch")} />
-          <CustomFields defs={d.defs} />
+          <CustomFields defs={d.defs} layout={d.t.layout} />
           <div className="flex gap-1"><SubmitButton pending={tr("Saving…")}>{tr("Save")}</SubmitButton><Link href={`/records/${d.t.slug}`} className="inline-flex min-h-touch items-center px-2 text-sm font-medium text-brand">{tr("Cancel")}</Link></div>
         </form>
       </FormCard>

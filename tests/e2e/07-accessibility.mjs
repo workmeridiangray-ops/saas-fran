@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { BASE, addBranch, expect, open, ownerWithCompany, step, summary, uniq } from "./helpers.mjs";
+import { q, BASE, addBranch, expect, open, ownerWithCompany, step, summary, uniq } from "./helpers.mjs";
 
 console.log("Accessibility (axe, WCAG 2.1 A/AA) and mobile layout");
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
@@ -12,7 +12,14 @@ async function scan(p, url) {
   const r = await p.evaluate(async () => await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }));
   return r.violations.map((v) => `${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes[0].target.join(" ")}`);
 }
-await step("set up a company with some data", async () => { await ownerWithCompany(page, uniq("a11y"), "Ana Access", `Access Co ${Date.now()}`); await addBranch(page, "Main", "MN1"); });
+await step("set up a company with some data", async () => { await ownerWithCompany(page, uniq("a11y"), "Ana Access", `Access Co ${Date.now()}`); await addBranch(page, "Main", "MN1");
+  // A page with every kind of block, and a designed record screen.
+  const [{ company_id: c, user_id: u }] = await q("select m.company_id, m.user_id from memberships m join companies co on co.id = m.company_id join profiles p on p.id = m.user_id where p.display_name = 'Ana Access' order by co.created_at desc limit 1");
+  const [{ id: rep }] = await q("insert into custom_reports(company_id, name, dataset, columns, grouping, created_by) values ($1, 'Branches by status', 'branches', '{name}', '{\"by\":\"status\",\"measure\":\"count\"}', $2) returning id", [c, u]), b = (kind, x = {}) => ({ id: kind + (x.show ?? ""), kind, w: 6, gap: 0, ...x });
+  const blocks = JSON.stringify([b("heading", { text: "Hello" }), b("text", { text: "# Today\n- One\n- Two" }), b("links", { label: "Useful", links: [{ label: "Tasks", href: "/tasks" }, { label: "Site", href: "https://example.com" }] }), b("number", { dataset: "branches", label: "Branches" }), b("list", { dataset: "tasks", label: "Tasks", n: 5 }), b("report", { report: rep, show: "chart" }), b("report", { report: rep, show: "table" }), b("line")]);
+  const [{ id: pg }] = await q("insert into company_pages(company_id, slug, title, draft, created_by) values ($1, 'hello', 'Hello', $2, $3) returning id", [c, blocks, u]); await q("update company_pages set live = draft where id = $1", [pg]);
+  const [{ id: rt }] = await q("insert into record_types(company_id, slug, singular, plural, statuses, layout) values ($1, 'visits', 'Visit', 'Visits', '{Open,Done}', '[{\"id\":\"a\",\"kind\":\"heading\",\"text\":\"Who\",\"w\":12,\"gap\":0}]') returning id", [c]); await q("insert into custom_fields(company_id, entity, record_type_id, key, label, kind) values ($1, 'records', $2, 'contact', 'Contact', 'text')", [c, rt]);
+  PAGES.push("/studio/pages", `/studio/pages/${pg}`, "/pages/hello", `/studio/types/${rt}`, `/studio/types/${rt}/layout-editor`, "/records/visits/new"); });
 await step("every screen passes axe on desktop", async () => {
   const bad = []; for (const u of PAGES) { const v = await scan(page, u); if (v.length) bad.push(u + "\n   " + v.join("\n   ")); }
   expect(bad.length === 0, "\n" + bad.join("\n"));

@@ -21,7 +21,7 @@ Card payment through Stripe; single sign-on (OpenID Connect); offline inspection
 After that, from checking the brief line by line: public website with an editor; spreadsheet import; repeating tasks, board, calendar and handover; approval cover; credit notes, disputes and month end; equipment upkeep; learning paths, sessions and certificates; staff records and a skills register; help requests and support access with consent; customer surveys; branch map; sample workspace; checklist and inspection form builders with a ready-made library; joining with a company code; changing several records at once, previews, paging, column choices and edit conflicts; major incidents; daily sales, accounting export and comparisons; refunds and platform health; departments across work and approval rules; ticket categories; stock transfers with a receipt; follow-up inspections; training by role; billing contacts and invoice emails; a page for each part of the organisation; a company export that holds every table and file.
 
 ## Not built
-The README's "What isn't built, and why" lists what was left out on purpose, with the reason and what to do instead. In short: payroll tax and payslips, biometrics, SAML, a free-form page designer, several approval steps in a row on your own record types, and the separate products below.
+The README's "What isn't built, and why" lists what was left out on purpose, with the reason and what to do instead. In short: payroll tax and payslips, biometrics, and the separate products below.
 
 ## Separately priced extensions
 E-signature and legal-document generation; statutory payroll per country and recruitment; video hosting and proctored exams; advertising and social publishing; a full customer CRM.

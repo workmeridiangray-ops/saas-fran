@@ -9,7 +9,7 @@ import { addAutomation, removeAutomation, removeSteps, saveApprovals, saveSteps 
 import { Field, FormCard, Select } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
-import { PageHeader, Panel } from "@/components/ui";
+import { ButtonLink, PageHeader, Panel } from "@/components/ui";
 import { ACTION_LABEL } from "@/lib/rules/studio";
 import { fmtDateTime } from "@/lib/format";
 
@@ -30,7 +30,7 @@ export default async function TypePage({ params, searchParams }: { params: Promi
   return (
     <>
       <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/studio" className="text-brand underline">{tr("Configuration studio")}</Link> / {t.plural}</nav>
-      <PageHeader title={tr("{0}: approvals and automatic actions", t.plural)} description={t.statuses.join(" → ")} /><Flash ok={ok} err={err} />
+      <PageHeader title={tr("{0}: approvals and automatic actions", t.plural)} description={t.statuses.join(" → ")} actions={<ButtonLink href={`/studio/types/${t.id}/layout-editor`}>{tr("Screen layout")}</ButtonLink>} /><Flash ok={ok} err={err} />
       <div className="grid gap-3 lg:grid-cols-2">
         <FormCard title={tr("One approval")}><form action={saveApprovals} className="space-y-2"><input type="hidden" name="id" value={t.id} />
           <fieldset><legend className="text-sm">{tr("Only people whose role can approve records may move one to:")}</legend>{t.statuses.slice(1).map((s) => <label key={s} className="flex min-h-touch items-center gap-1.5 text-sm"><input type="checkbox" name="approve" value={s} defaultChecked={t.approve_statuses.includes(s)} className="h-2 w-2" />{s}</label>)}</fieldset><SubmitButton>{tr("Save approval rule")}</SubmitButton></form></FormCard>

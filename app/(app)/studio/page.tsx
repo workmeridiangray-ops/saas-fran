@@ -26,7 +26,7 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
   const term = (t: keyof typeof DEFAULTS) => d.terms.find((x) => x.term === t);
   return (
     <>
-      <PageHeader title={tr("Configuration studio")} description={tr("Add your own fields to branches, tasks and tickets, and rename the words the app uses. Changes apply to everyone in this company straight away.")} actions={<><ButtonLink href="/studio/settings">{tr("Modules and numbering")}</ButtonLink>{ctx.has("configure", "organisation") && <ButtonLink href="/studio/history">{tr("Set-up history")}</ButtonLink>}</>} />
+      <PageHeader title={tr("Configuration studio")} description={tr("Add your own fields to branches, tasks and tickets, and rename the words the app uses. Changes apply to everyone in this company straight away.")} actions={<>{canEdit && <ButtonLink href="/studio/pages">{tr("Your pages")}</ButtonLink>}<ButtonLink href="/studio/settings">{tr("Modules and numbering")}</ButtonLink>{ctx.has("configure", "organisation") && <ButtonLink href="/studio/history">{tr("Set-up history")}</ButtonLink>}</>} />
       <Flash ok={ok} err={err} />
       <div className="grid gap-3 lg:grid-cols-2">
         <Panel title={tr("Your fields")}>
@@ -76,6 +76,7 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
                 {canEdit && !t.archived && (<div className="mt-1 flex flex-wrap items-end gap-2">
                   <form action={addStatuses} className="flex items-end gap-1"><input type="hidden" name="id" value={t.id} /><input name="statuses" aria-label={tr("New statuses for {0}", t.plural)} placeholder={tr("Add statuses")} className="min-h-touch w-32 rounded-md border border-line-strong bg-surface px-1 text-sm" /><button className="min-h-touch text-sm font-medium text-brand">{tr("Add")}</button></form>
                   <Link href={`/studio/types/${t.id}`} className="inline-flex min-h-touch items-center text-sm font-medium text-brand">{tr("Approvals and automatic actions")}<span className="sr-only"> {tr("for {0}", t.plural)}</span></Link>
+                  <Link href={`/studio/types/${t.id}/layout-editor`} className="inline-flex min-h-touch items-center text-sm font-medium text-brand">{tr("Screen layout")}<span className="sr-only"> {tr("for {0}", t.plural)}</span></Link>
                   <form action={archiveRecordType}><input type="hidden" name="id" value={t.id} /><button className="min-h-touch text-sm font-medium text-brand">{tr("Archive")}</button></form></div>)}</li>))}</ul>)}
         </Panel>
         {canEdit && (

@@ -9,7 +9,7 @@ import { fmtDateTime, titleCase } from "@/lib/format";
 export const generateMetadata = pageTitle("Set-up history");
 /** Tables that hold how the company is set up: what to call them, and which column names the thing that changed. */
 const SETUP: Record<string, [label: string, name: string]> = {
-  companies: ["Company profile and modules", "name"], custom_fields: ["Field", "label"], record_types: ["Record type", "plural"], terminology: ["Terminology", ""], automations: ["Automatic action", ""], number_formats: ["Numbering", "prefix"], roles: ["Role", "name"],
+  companies: ["Company profile and modules", "name"], custom_fields: ["Field", "label"], record_types: ["Record type", "plural"], terminology: ["Terminology", ""], automations: ["Automatic action", ""], record_approvals: ["Approval steps", ""], company_pages: ["Page", "title"], number_formats: ["Numbering", "prefix"], roles: ["Role", "name"],
   approval_rules: ["Approval rule", "name"], ticket_categories: ["Ticket category", "name"], course_rules: ["Training rule", ""], checklist_templates: ["Checklist template", "name"], inspection_templates: ["Inspection template", "name"], royalty_rules: ["Royalty rule", ""], sla_policies: ["Ticket deadline", ""], company_branding: ["Logo and colour", ""],
   account_codes: ["Accounting code", "code"], brands: ["Brand", "name"], regions: ["Region", "name"], departments: ["Department", "name"], legal_entities: ["Legal entity", "name"], webhook_endpoints: ["Webhook", ""], asset_plans: ["Service plan", "title"], task_schedules: ["Repeating task", "title"],
 };

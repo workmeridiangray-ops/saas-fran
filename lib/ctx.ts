@@ -20,6 +20,8 @@ export interface Ctx {
   /** Set for outside people (supplier, contractor, auditor): they get the portal, not the full app. */
   /** The company's own record types (configuration studio) that are still in use. */
   recordTypes: { id: string; slug: string; plural: string }[];
+  /** Pages the company designed that are meant for this person and shown in the menu. */
+  pages: { slug: string; title: string }[];
   /** The company's own colour and whether it has a logo (organisation → branding). */
   branding: { colour: string | null; logo: number | null };
   favourites: { href: string; label: string }[];
@@ -92,6 +94,7 @@ export async function requireCtx(): Promise<Ctx> {
   const terms = Object.fromEntries(termRows.map((t) => [t.term, { singular: t.singular, plural: t.plural }])) as Ctx["terms"];
   const recordTypes = await asUser(user.id, (db) => db.q<{ id: string; slug: string; plural: string }>("select id, slug, plural from record_types where company_id = $1 and not archived order by plural", [row!.company_id]));
   const own = await asUser(user.id, async (db) => ({
+    pages: await db.q<{ slug: string; title: string }>("select slug, title from company_pages where company_id = $1 and live is not null and in_menu and app.page_for_me(company_id, role_ids) order by position, title", [row!.company_id]),
     look: await db.one<{ colour: string | null; logo: number | null }>("select colour, case when logo is not null then extract(epoch from updated_at)::int end logo from company_branding where company_id = $1", [row!.company_id]),
     favourites: await db.q<{ href: string; label: string }>("select href, label from favourites where company_id = $1 and user_id = $2 order by created_at limit 30", [row!.company_id, user.id]) }));
   const staff = await asService((db) => db.one("select 1 from platform_staff where user_id = $1", [user.id]));
@@ -106,7 +109,7 @@ export async function requireCtx(): Promise<Ctx> {
   return {
     user, companyId: row.company_id,
     company: { name: row.name, status: row.status, currency: row.currency, timezone: row.timezone, operatingModel: row.operating_model, industry: row.industry, yearStarts: row.fiscal_year_start_month, isSample: row.is_sample_data },
-    membership, roleNames: row.role_names, modules: (row.modules ?? []).filter((m) => !row!.modules_off.includes(m)), modulesOff: (row.modules ?? []).filter((m) => row!.modules_off.includes(m)), planId: row.plan_id, unread, isPlatformStaff: !!staff, terms, recordTypes, branding: own.look ?? { colour: null, logo: null }, favourites: own.favourites, externalKind: row.external_kind, supportUntil: row.support_until ?? null,
+    membership, roleNames: row.role_names, modules: (row.modules ?? []).filter((m) => !row!.modules_off.includes(m)), modulesOff: (row.modules ?? []).filter((m) => row!.modules_off.includes(m)), planId: row.plan_id, unread, isPlatformStaff: !!staff, terms, recordTypes, pages: own.pages, branding: own.look ?? { colour: null, logo: null }, favourites: own.favourites, externalKind: row.external_kind, supportUntil: row.support_until ?? null,
     has: (a, r) => row!.status !== "suspended" || a === "view" || r === "billing" ? canRule(unscoped, a, r, { companyId: row!.company_id, ownerId: user.id }) : false,
     can: (a, r, t = {}) => canRule(membership, a, r, { companyId: row!.company_id, ...t }),
   };
