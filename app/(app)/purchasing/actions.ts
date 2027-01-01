@@ -36,7 +36,7 @@ async function createReq(f: FormData, submit: boolean) {
       const priced = lines.map((l) => { const it = items.find((i) => i.id === l.item)!; return { ...l, price: Number(it.unit_price_minor), tax: it.tax_bp, total: lineTotalMinor(l.qty, Number(it.unit_price_minor), it.tax_bp) }; });
       const total = priced.reduce((n, l) => n + l.total, 0);
       const number = (await db.one<{ n: string }>("select app.next_number($1,'requisition','REQ') n", [ctx.companyId]))!.n;
-      const id = (await db.one<{ id: string }>("insert into requisitions(company_id, branch_id, supplier_id, number, requester_id, note, status, total_minor) values ($1,$2,$3,$4,$5,$6,'draft',$7) returning id", [ctx.companyId, branch, supplier, number, ctx.user.id, str(f, "note"), total]))!.id;
+      const id = (await db.one<{ id: string }>("insert into requisitions(company_id, branch_id, supplier_id, number, requester_id, note, status, total_minor, department_id) values ($1,$2,$3,$4,$5,$6,'draft',$7,$8) returning id", [ctx.companyId, branch, supplier, number, ctx.user.id, str(f, "note"), total, str(f, "department_id") || null]))!.id;
       for (const l of priced) await db.q("insert into requisition_lines(company_id, requisition_id, item_id, qty, unit_price_minor) values ($1,$2,$3,$4,$5)", [ctx.companyId, id, l.item, l.qty, l.price]);
       if (submit) {
         await submitForApproval(db, { companyId: ctx.companyId, userId: ctx.user.id, kind: "purchase", subjectId: id, title: `${number}: ${items.map((i) => i.name).slice(0, 2).join(", ")}${items.length > 2 ? "…" : ""}`, amountMinor: total, branchId: branch });

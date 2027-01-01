@@ -32,3 +32,11 @@ export async function setPartnerStage(f: FormData) {
     await asUser(ctx.user.id, (db) => db.q("update franchise_partners set stage = $2 where id = $1", [id, stage]));
   });
 }
+export async function saveOrgItem(f: FormData) {
+  const ctx = await requireCtx(); const kind = kindOf(f), id = uuid(f, "id"), name = str(f, "name"), at = `/organisation/${kind}/${id}`;
+  return run(at, at, "Saved.", async () => {
+    if (name.length < 2 || name.length > 120) fail("Enter a name.");
+    const n = await asUser(ctx.user.id, (db) => db.q(`update ${TABLES[kind]} set name = $2${kind === "entities" ? ", tax_id = nullif($3, '')" : ""} where id = $1 returning id`, [id, name, ...(kind === "entities" ? [str(f, "tax_id").slice(0, 60)] : [])]));
+    if (n.length === 0) fail("You can't change that.");
+  });
+}

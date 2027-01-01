@@ -17,8 +17,8 @@ export async function createTicket(f: FormData) {
     const id = await asUser(ctx.user.id, async (db) => {
       const number = (await db.one<{ n: string }>("select app.next_number($1,'ticket','TCK') n", [ctx.companyId]))!.n;
       const cf = parseCustom(await loadFields(db, ctx.companyId, "tickets"), (n) => f.get(n) as string | null); if (cf.error) fail(cf.error);
-      return (await db.one<{ id: string }>("insert into tickets(company_id, branch_id, number, kind, category, title, body, priority, assignee_id, created_by, custom) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id",
-        [ctx.companyId, str(f, "branch_id") || null, number, kind, str(f, "category") || "general", title, str(f, "body"), pri, str(f, "assignee_id") || null, ctx.user.id, JSON.stringify(cf.values)]))!.id;
+      return (await db.one<{ id: string }>("insert into tickets(company_id, branch_id, number, kind, category, title, body, priority, assignee_id, created_by, custom, department_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id",
+        [ctx.companyId, str(f, "branch_id") || null, number, kind, str(f, "category") || "general", title, str(f, "body"), pri, str(f, "assignee_id") || null, ctx.user.id, JSON.stringify(cf.values), str(f, "department_id") || null]))!.id;
     });
     return `/tickets/${id}`;
   });
@@ -28,7 +28,7 @@ export async function updateTicket(f: FormData) {
   return run(`/tickets/${id}`, `/tickets/${id}`, "Ticket updated.", async () => {
     if (!["open", "in_progress", "resolved", "closed"].includes(to)) fail("Unknown status.");
     if ((to === "resolved" || to === "closed") && resolution.length < 3) fail("Say how it was resolved.");
-    const n = await asUser(ctx.user.id, async (db) => { await notChangedSince(db, "tickets", id, ctx.companyId, f); return db.q("update tickets set status = $2, resolution = coalesce(nullif($3,''), resolution), resolved_at = case when $2 in ('resolved','closed') then now() else null end, assignee_id = coalesce(nullif($4,'')::uuid, assignee_id) where id = $1 returning id", [id, to, resolution, assignee]); });
+    const n = await asUser(ctx.user.id, async (db) => { await notChangedSince(db, "tickets", id, ctx.companyId, f); return db.q("update tickets set status = $2, resolution = coalesce(nullif($3,''), resolution), resolved_at = case when $2 in ('resolved','closed') then now() else null end, assignee_id = coalesce(nullif($4,'')::uuid, assignee_id), department_id = case $5 when '' then department_id when 'none' then null else $5::uuid end where id = $1 returning id", [id, to, resolution, assignee, str(f, "department_id")]); });
     if (n.length === 0) fail("You can't update that ticket.");
   });
 }
@@ -50,6 +50,19 @@ export async function updateIncident(f: FormData) {
   return run(`/tickets/incidents/${id}`, `/tickets/incidents/${id}`, "Update sent to the affected branches.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.update_incident($1, $2, $3, $4)", [id, str(f, "stage"), str(f, "body"), str(f, "review")])); });
 }
 
+export async function addCategory(f: FormData) {
+  const ctx = await requireCtx(), at = "/tickets/categories", name = str(f, "name");
+  return run(at, at, "Category saved. It applies to tickets raised from now on.", async () => {
+    if (name.length < 2 || name.length > 60) fail("Give the category a name of 2 to 60 letters.");
+    await asUser(ctx.user.id, async (db) => {
+      if (await db.one("select 1 from ticket_categories where company_id = $1 and active and lower(name) = lower($2)", [ctx.companyId, name])) fail("There is already a category with that name.");
+      await db.q("insert into ticket_categories(company_id, name, department_id, assignee_id) values ($1,$2,$3,$4)", [ctx.companyId, name, str(f, "department_id") || null, str(f, "assignee_id") || null]); });
+  });
+}
+export async function retireCategory(f: FormData) {
+  const ctx = await requireCtx(), at = "/tickets/categories", id = uuid(f, "id");
+  return run(at, at, "Category removed. Tickets already raised keep it.", async () => { if (!(await asUser(ctx.user.id, (db) => db.q("update ticket_categories set active = false where id = $1 returning id", [id]))).length) fail("You can't change that one."); });
+}
 export async function saveSla(f: FormData) {
   const ctx = await requireCtx();
   return run("/tickets?tab=sla", "/tickets?tab=sla", "Response deadlines saved. They apply to tickets raised from now on.", async () => {

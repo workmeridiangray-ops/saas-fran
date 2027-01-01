@@ -1,4 +1,5 @@
 import { loadLocale, pageTitle, tr } from "@/lib/t";
+import Link from "next/link";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { guard } from "@/lib/guard";
@@ -45,7 +46,7 @@ export default async function Organisation({ searchParams }: { searchParams: Pro
               {rows.length === 0 ? <p className="py-1 text-sm text-muted">{tr("None yet.")}</p> : (
                 <ul className="divide-y divide-line">{rows.map((r) => (
                   <li key={r.id} className="flex flex-wrap items-center justify-between gap-1 py-1 text-sm">
-                    <span className={r.status === "archived" ? "text-muted line-through" : "font-medium"}>{r.name}{s.kind !== "departments" && <span className="ml-1 text-xs font-normal text-muted">{tr("{0} branch{1}", r.n, r.n === "1" ? "" : "es")}</span>}</span>
+                    <span className={r.status === "archived" ? "text-muted line-through" : "font-medium"}><Link className="text-brand" href={`/organisation/${s.kind}/${r.id}`}>{r.name}</Link>{s.kind !== "departments" && <span className="ml-1 text-xs font-normal text-muted">{tr("{0} branch{1}", r.n, r.n === "1" ? "" : "es")}</span>}</span>
                     <span className="flex items-center gap-1">
                       {s.partner && canAdd && <form action={setPartnerStage} className="flex gap-0.5"><input type="hidden" name="id" value={r.id} />
                         <select name="stage" defaultValue={r.stage} aria-label={tr("Stage for {0}", r.name)} className="min-h-touch rounded-md border border-line-strong bg-surface px-1 text-xs">{STAGES.map((x) => <option key={x}>{tr(x)}</option>)}</select><SubmitButton variant="secondary" pending="…">{tr("Set")}</SubmitButton></form>}

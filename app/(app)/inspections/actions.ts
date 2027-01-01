@@ -73,6 +73,18 @@ export async function scheduleInspection(f: FormData) {
   });
 }
 
+/** Goes back to check the same things, with the questions the first inspection asked, so the scores compare. */
+export async function followUp(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id"), inspector = uuid(f, "inspector_id"), date = str(f, "date"), at = `/inspections/${id}`;
+  return run(at, at, "Follow-up planned. The inspector has been told.", async () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail("Choose the inspection date."); if (date < todayIn(ctx.company.timezone)) fail("The date can't be in the past.");
+    await asUser(ctx.user.id, async (db) => {
+      if (await db.one("select 1 from inspections where follows = $1 and status = 'scheduled'", [id])) fail("A follow-up is already planned.");
+      const n = await db.one<{ id: string }>("insert into inspections(company_id, branch_id, template_id, inspector_id, scheduled_for, follows) select company_id, branch_id, template_id, $2, $3, id from inspections where id = $1 returning id", [id, inspector, date]); if (!n) fail("You can't plan that inspection.");
+      if (inspector !== ctx.user.id) await db.q("insert into notifications(company_id, user_id, title, body, href) values ($1,$2,$3,$4,$5)", [ctx.companyId, inspector, "Inspection assigned", `Scheduled for ${date}`, `/inspections/${n!.id}`]);
+    });
+  });
+}
 export async function completeInspection(f: FormData) {
   const ctx = await requireCtx(); const id = uuid(f, "id");
   return run(`/inspections/${id}`, `/inspections/${id}`, "Inspection completed. Findings were raised for each failed item.", async () => {

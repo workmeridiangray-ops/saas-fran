@@ -58,3 +58,10 @@ export async function applyCode(f: FormData) {
   const ctx = await requireCtx(); const code = str(f, "code");
   return run("/billing", "/billing", "Discount added.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.redeem_coupon($1,$2)", [ctx.companyId, code])); });
 }
+export async function saveBillingContacts(f: FormData) {
+  const ctx = await requireCtx();
+  return run("/billing", "/billing", "Saved. The next invoice goes to these addresses.", async () => {
+    const emails = [...new Set(str(f, "emails").split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
+    await asUser(ctx.user.id, (db) => db.q("select public.set_billing_contacts($1, $2)", [ctx.companyId, emails]));
+  });
+}

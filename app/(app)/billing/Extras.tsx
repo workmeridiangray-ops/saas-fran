@@ -1,7 +1,7 @@
 import { tr } from "@/lib/t";
 import { asUser } from "@/lib/db";
 import type { Ctx } from "@/lib/ctx";
-import { addAddon, removeAddon, applyCode } from "./actions";
+import { addAddon, removeAddon, applyCode, saveBillingContacts } from "./actions";
 import { Field, FormCard, Select } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Panel, Status } from "@/components/ui";
@@ -15,6 +15,7 @@ export async function BillingExtras({ ctx, currency, trial }: { ctx: Ctx; curren
     sold: await db.q<{ id: string; name: string; monthly_price_minor: string; currency: string }>("select id, name, monthly_price_minor, currency from addons where on_sale order by monthly_price_minor, name"),
     have: await db.q<{ id: string; name: string; qty: number; price_minor: string; ends_at: string | null }>("select c.id, a.name, c.qty, c.price_minor, c.ends_at from company_addons c join addons a on a.id = c.addon_id where c.company_id = $1 and (c.ends_at is null or c.ends_at > now()) order by c.added_at", [ctx.companyId]),
     code: await db.one<{ code: string; percent: number | null; amount_minor: string | null; months_left: number | null }>("select code, percent, amount_minor, months_left from coupon_uses where company_id = $1 and (months_left is null or months_left > 0) limit 1", [ctx.companyId]),
+    emails: (await db.one<{ e: string | null }>("select billing_email e from subscriptions where company_id = $1", [ctx.companyId]))?.e ?? "",
     lines: (await db.one<{ l: InvoiceLine[] }>("select public.next_invoice($1) l", [ctx.companyId]))?.l ?? [] }));
   const m = (n: number | string) => formatMinor(Number(n), currency), can = ctx.has("configure", "billing"), total = d.lines.reduce((a, l) => a + Number(l.amount), 0);
   return (
@@ -26,6 +27,7 @@ export async function BillingExtras({ ctx, currency, trial }: { ctx: Ctx; curren
           <p className="text-xs text-muted">{trial ? tr("It works straight away and is free until your trial ends.") : tr("It works straight away. Your next invoice includes the days left in this month.")}</p><SubmitButton variant="secondary">{tr("Add")}</SubmitButton></form>}</FormCard>}
       {(can || d.code) && <FormCard title={tr("Discount code")}>{d.code ? <p className="text-sm"><span className="font-semibold">{d.code.code}</span> · {d.code.percent ? tr("{0}% off", d.code.percent) : tr("{0} off", m(d.code.amount_minor!))}<span className="block text-muted">{d.code.months_left === null ? tr("On every invoice") : d.code.months_left === 1 ? tr("On your next invoice") : tr("On your next {0} invoices", d.code.months_left)}</span></p>
         : <form action={applyCode} className="space-y-2"><Field label={tr("Code")} name="code" required autoComplete="off" maxLength={30} /><SubmitButton variant="secondary">{tr("Use code")}</SubmitButton></form>}</FormCard>}
+      {can && <FormCard title={tr("Who gets the invoices")}><form action={saveBillingContacts} className="space-y-2"><Field label={tr("Email addresses")} name="emails" defaultValue={d.emails.replaceAll(",", ", ")} placeholder="accounts@example.com" hint={tr("Up to five, with commas between. Invoices, late notices and receipts go here. Leave it empty to send them to the owners.")} /><SubmitButton variant="secondary" pending={tr("Saving…")}>{tr("Save addresses")}</SubmitButton></form></FormCard>}
     </div>
   );
 }

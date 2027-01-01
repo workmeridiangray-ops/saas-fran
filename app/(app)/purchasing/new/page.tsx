@@ -4,7 +4,7 @@ import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { guard } from "@/lib/guard";
 import { saveRequisitionDraft, submitNewRequisition } from "../actions";
-import { branchOptions } from "@/lib/data/pickers";
+import { branchOptions, departmentOptions } from "@/lib/data/pickers";
 import { Field, FormCard, Select } from "@/components/ui/fields";
 import { Flash } from "@/components/ui/flash";
 import { PageHeader, StateMessage, ButtonLink } from "@/components/ui";
@@ -19,7 +19,7 @@ export default async function NewRequisition({ searchParams }: { searchParams: P
   const d = await asUser(ctx.user.id, async (db) => {
     const suppliers = await db.q<{ id: string; name: string }>("select id, name from suppliers where company_id = $1 and status = 'approved' order by name", [ctx.companyId]);
     const sid = supplier && suppliers.some((s) => s.id === supplier) ? supplier : null;
-    return { suppliers, branches: await branchOptions(db, ctx.companyId), sid, items: sid ? await db.q<{ id: string; sku: string; name: string; unit: string; unit_price_minor: string; tax_bp: number }>("select id, sku, name, unit, unit_price_minor, tax_bp from catalog_items where supplier_id = $1 and status = 'active' order by name", [sid]) : [] };
+    return { suppliers, branches: await branchOptions(db, ctx.companyId), departments: await departmentOptions(db, ctx.companyId), sid, items: sid ? await db.q<{ id: string; sku: string; name: string; unit: string; unit_price_minor: string; tax_bp: number }>("select id, sku, name, unit, unit_price_minor, tax_bp from catalog_items where supplier_id = $1 and status = 'active' order by name", [sid]) : [] };
   });
   if (d.suppliers.length === 0) return <StateMessage title={tr("Add a supplier first")} actions={<ButtonLink href="/purchasing?tab=suppliers" variant="primary">{tr("Suppliers & items")}</ButtonLink>}>{tr("Requisitions are raised against an approved supplier's catalogue.")}</StateMessage>;
   return (
@@ -32,6 +32,7 @@ export default async function NewRequisition({ searchParams }: { searchParams: P
           <form className="space-y-2">
             <input type="hidden" name="supplier_id" value={d.sid} />
             <Select label={tr("Deliver to branch")} name="branch_id" options={d.branches.map((b) => ({ value: b.id, label: b.name }))} />
+            {d.departments.length > 0 && <Select label={tr("Department")} name="department_id" placeholder={tr("None")} hint={tr("Its approvers decide, if your rules say so.")} options={d.departments.map((x) => ({ value: x.id, label: x.name }))} />}
             {d.items.length === 0 ? <p className="text-sm text-muted">{tr("This supplier has no items yet.")} <Link className="font-medium text-brand" href="/purchasing?tab=suppliers">{tr("Add some")}</Link>.</p> : (
               <ul className="divide-y divide-line">{d.items.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-2 py-1"><label htmlFor={`q-${i.id}`} className="text-sm"><span className="font-medium">{i.name}</span><span className="block text-xs text-muted">{tr("{0} · {1} per {2}{3}", i.sku, formatMinor(Number(i.unit_price_minor), ctx.company.currency), i.unit, i.tax_bp ? tr(" + {0}% tax", (i.tax_bp / 100).toFixed(1)) : "")}</span></label>

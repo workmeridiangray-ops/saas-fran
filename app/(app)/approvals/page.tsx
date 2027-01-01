@@ -1,3 +1,4 @@
+import { branchOptions, departmentOptions } from "@/lib/data/pickers";
 import { loadLocale, pageTitle, tr } from "@/lib/t";
 import Link from "next/link";
 import { asUser } from "@/lib/db";
@@ -23,21 +24,23 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
 
   if (tab === "rules") {
     const d = await asUser(ctx.user.id, async (db) => ({
-      rules: await db.q<{ id: string; name: string; kind: string; min_amount_minor: string | null; max_amount_minor: string | null; steps: { label: string }[] }>("select id, name, kind, min_amount_minor, max_amount_minor, steps from approval_rules where company_id = $1 order by kind, min_amount_minor nulls first", [ctx.companyId]),
+      rules: await db.q<{ id: string; name: string; kind: string; min_amount_minor: string | null; max_amount_minor: string | null; branch_ids: string[]; department_ids: string[]; steps: { label: string }[] }>("select id, name, kind, min_amount_minor, max_amount_minor, branch_ids, department_ids, steps from approval_rules where company_id = $1 order by kind, min_amount_minor nulls first", [ctx.companyId]),
+      branches: await branchOptions(db, ctx.companyId), departments: await departmentOptions(db, ctx.companyId),
       roles: await db.q<{ id: string; name: string }>("select id, name from roles where company_id = $1 order by name", [ctx.companyId]),
     }));
-    const canConfig = ctx.has("configure", "approvals"); const roleOpts = d.roles.map((r) => ({ value: r.id, label: tr(r.name) }));
+    const canConfig = ctx.has("configure", "approvals"); const roleOpts = d.roles.map((r) => ({ value: r.id, label: tr(r.name) })), places = (r: { branch_ids: string[]; department_ids: string[] }) => [...r.branch_ids.map((x) => d.branches.find((b) => b.id === x)?.name ?? "—"), ...r.department_ids.map((x) => d.departments.find((b) => b.id === x)?.name ?? "—")].join(", ");
     return (
       <>
         <PageHeader title={tr("Approval rules")} description={tr("Who must approve what. The most specific matching rule wins.")} actions={<Link href="/approvals" className="inline-flex min-h-touch items-center text-sm font-medium text-brand">{tr("Back to inbox")}</Link>} />
         <Flash ok={ok} err={err} />
         <div className="grid gap-3 lg:grid-cols-2">
           <Panel title={tr("Current rules")}><ul className="divide-y divide-line">{d.rules.map((r) => (
-            <li key={r.id} className="flex items-start justify-between gap-1 py-1 text-sm"><span><span className="font-medium">{r.name}</span><span className="block text-xs text-muted">{tr(titleCase(r.kind))}{r.min_amount_minor !== null ? tr(" · from {0}", money(Number(r.min_amount_minor))) : ""}{r.max_amount_minor !== null ? tr(" · up to {0}", money(Number(r.max_amount_minor))) : ""} · {r.steps.map((s) => tr(s.label)).join(" → ")}</span></span>
+            <li key={r.id} className="flex items-start justify-between gap-1 py-1 text-sm"><span><span className="font-medium">{r.name}</span><span className="block text-xs text-muted">{tr(titleCase(r.kind))}{places(r) && ` · ${places(r)}`}{r.min_amount_minor !== null ? tr(" · from {0}", money(Number(r.min_amount_minor))) : ""}{r.max_amount_minor !== null ? tr(" · up to {0}", money(Number(r.max_amount_minor))) : ""} · {r.steps.map((s) => tr(s.label)).join(" → ")}</span></span>
               {canConfig && <form action={deleteRule}><input type="hidden" name="id" value={r.id} /><SubmitButton variant="secondary" pending="…">{tr("Remove")}</SubmitButton></form>}</li>))}</ul></Panel>
           {canConfig && <FormCard title={tr("Add a rule")}><form action={saveRule} className="space-y-2">
             <Field label={tr("Name")} name="name" required /><Select label={tr("Applies to")} name="kind" options={[{ value: "purchase", label: tr("Purchase requests") }]} />
             <div className="grid grid-cols-2 gap-2"><Field label={tr("From amount ({0})", ctx.company.currency)} name="min" type="number" step="0.01" min="0" /><Field label={tr("Up to amount")} name="max" type="number" step="0.01" min="0" /></div>
+            {([[tr("Only these branches"), "branch_ids", d.branches], [tr("Only these departments"), "department_ids", d.departments]] as const).map(([label, name, list]) => list.length > 0 && <details key={name}><summary className="inline-flex min-h-touch cursor-pointer items-center text-sm font-medium text-brand">{label}</summary><div className="grid gap-0.5 sm:grid-cols-2">{list.map((b) => <label key={b.id} className="flex min-h-touch items-center gap-1 text-sm"><input type="checkbox" name={name} value={b.id} />{b.name}</label>)}</div></details>)}
             <Select label={tr("Step 1 approver")} name="step1" options={roleOpts} /><Select label={tr("Step 2 (optional)")} name="step2" options={roleOpts} placeholder={tr("None")} /><Select label={tr("Step 3 (optional)")} name="step3" options={roleOpts} placeholder={tr("None")} />
             <Field label={tr("Priority")} name="priority" type="number" defaultValue="1" hint={tr("Breaks ties between equally specific rules.")} /><SubmitButton>{tr("Add rule")}</SubmitButton></form></FormCard>}
         </div>
@@ -46,8 +49,8 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
   }
 
   const d = await asUser(ctx.user.id, async (db) => {
-    const list = await db.q<{ id: string; title: string; kind: string; status: string; amount_minor: string; branch: string | null; requester_id: string; requester: string | null; created_at: string; current_step: number; steps: { role_id: string; label: string }[]; subject_id: string }>(
-      `select r.id, r.title, r.kind, r.status, r.amount_minor, b.name branch, r.requester_id, coalesce(nullif(p.display_name,''), p.email) requester, r.created_at, r.current_step, r.steps, r.subject_id
+    const list = await db.q<{ id: string; title: string; kind: string; status: string; amount_minor: string; branch: string | null; department: string | null; requester_id: string; requester: string | null; created_at: string; current_step: number; steps: { role_id: string; label: string }[]; subject_id: string }>(
+      `select r.id, r.title, r.kind, r.status, r.amount_minor, b.name branch, (select name from departments where id = r.department_id) department, r.requester_id, coalesce(nullif(p.display_name,''), p.email) requester, r.created_at, r.current_step, r.steps, r.subject_id
          from approval_requests r left join branches b on b.id = r.branch_id left join profiles p on p.id = r.requester_id
         where r.company_id = $1 and ($2 = 'inbox' and r.status = 'pending' or $2 = 'mine' and r.requester_id = $3 or $2 = 'decided' and r.status <> 'pending')
         order by r.created_at desc limit 100`, [ctx.companyId, tab, ctx.user.id]);
@@ -70,7 +73,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
           <nav aria-label={tr("Requests")}><ul className="space-y-1">{d.list.map((a) => (
             <li key={a.id}><Link href={`/approvals?tab=${tab}&open=${a.id}`} aria-current={a.id === sel.id ? "page" : undefined} className={`block rounded-md border p-1.5 ${a.id === sel.id ? "border-brand bg-brand-soft" : "border-line bg-surface hover:bg-sunken"}`}>
               <span className="flex items-baseline justify-between gap-1"><span className="text-sm font-medium">{a.title}</span><span className="num text-sm">{money(Number(a.amount_minor))}</span></span>
-              <span className="text-xs text-muted">{a.branch ?? tr("Company")} · {a.requester ?? "—"} · {tr(titleCase(a.status))}</span></Link></li>))}</ul></nav>
+              <span className="text-xs text-muted">{[a.branch ?? tr("Company"), a.department].filter(Boolean).join(", ")} · {a.requester ?? "—"} · {tr(titleCase(a.status))}</span></Link></li>))}</ul></nav>
           <article aria-labelledby="req-title" className="space-y-2">
             <Panel>
               <div className="flex flex-wrap items-start justify-between gap-2">

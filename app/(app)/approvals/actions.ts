@@ -40,14 +40,15 @@ export async function saveRule(f: FormData) {
     if (name.length < 2) fail("Name the rule.");
     const steps = [1, 2, 3].map((i) => str(f, `step${i}`)).filter(Boolean);
     if (steps.length === 0) fail("Choose at least one approver role.");
+    const pick = (k: string) => [...new Set(f.getAll(k).map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))];
     const min = str(f, "min"), max = str(f, "max");
     const toMinor = (v: string) => (v === "" ? null : Math.round(Number(v) * 100));
     if ((min && !(Number(min) >= 0)) || (max && !(Number(max) >= 0))) fail("Amounts must be positive numbers.");
     await asUser(ctx.user.id, async (db) => {
       const roles = await db.q<{ id: string; name: string }>("select id, name from roles where company_id = $1 and id = any($2::uuid[])", [ctx.companyId, steps]);
       const json = steps.map((id) => ({ role_id: id, label: roles.find((r) => r.id === id)?.name ?? "Approver" }));
-      await db.q("insert into approval_rules(company_id, name, kind, priority, min_amount_minor, max_amount_minor, steps) values ($1,$2,$3,$4,$5,$6,$7)",
-        [ctx.companyId, name, kind, Number(str(f, "priority")) || 1, toMinor(min), toMinor(max), JSON.stringify(json)]);
+      await db.q("insert into approval_rules(company_id, name, kind, priority, min_amount_minor, max_amount_minor, steps, branch_ids, department_ids) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+        [ctx.companyId, name, kind, Number(str(f, "priority")) || 1, toMinor(min), toMinor(max), JSON.stringify(json), pick("branch_ids"), pick("department_ids")]);
     });
   });
 }

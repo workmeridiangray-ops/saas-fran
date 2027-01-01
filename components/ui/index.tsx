@@ -71,15 +71,16 @@ export function Panel({ title, action, children, className = "" }: {
 
 /* ---------- Metric: always links to the records behind it ---------- */
 export function Metric({ label, value, href, note, tone = "neutral" }: {
-  label: string; value: string; href: string; note: string; tone?: Tone;
+  label: string; value: string; href?: string; note: string; tone?: Tone;
 }) {
-  return (
-    <Link href={href} className="block rounded-lg border border-line bg-surface p-2 shadow-raised hover:border-line-strong">
+  const box = "block rounded-lg border border-line bg-surface p-2 shadow-raised", inside = (
+    <>
       <p className="text-xs font-medium text-muted">{label}</p>
       <p className="mt-0.5 text-2xl font-semibold tabular-nums">{value}</p>
       <p className={`mt-0.5 text-xs ${tone === "danger" ? "text-danger" : tone === "warn" ? "text-warn" : "text-muted"}`}>{note}</p>
-    </Link>
+    </>
   );
+  return href ? <Link href={href} className={`${box} hover:border-line-strong`}>{inside}</Link> : <div className={box}>{inside}</div>;
 }
 
 /* ---------- Empty / restricted / limit states: what happened, what was saved, what next ---------- */

@@ -1,3 +1,4 @@
+import { companyExport } from "@/lib/company-export";
 import { NextResponse } from "next/server";
 import { asUser } from "@/lib/db";
 import { currentSession, activeWorkspaceId } from "@/lib/auth/session";
@@ -7,7 +8,6 @@ import { REPORTS, runReport } from "@/lib/reports";
 export const dynamic = "force-dynamic";
 
 /** CSV reports. Each query runs as the signed-in user, so row-level security limits what they can export. */
-const COMPANY_TABLES = ["branches", "checklist_templates", "inspection_templates", "inspection_schedules", "join_requests", "staff_skills", "daily_sales", "number_formats", "account_codes", "platform_credits", "surveys", "survey_links", "survey_responses", "asset_moves", "inspection_disputes", "staff_availability", "branch_staffing", "major_incidents", "incident_updates", "brands", "regions", "legal_entities", "franchise_partners", "departments", "tasks", "credit_notes", "statement_disputes", "period_closes", "supplier_returns", "asset_plans", "asset_jobs", "asset_downtime", "learning_paths", "path_courses", "path_people", "training_sessions", "session_people", "staff_profiles", "staff_contacts", "staff_private", "staff_lists", "staff_steps", "task_schedules", "task_needs", "announcements", "handover_notes", "branch_hours", "branch_contacts", "branch_targets", "approval_cover", "checklist_runs", "approval_requests", "approval_decisions", "suppliers", "catalog_items", "requisitions", "requisition_lines", "purchase_orders", "po_lines", "goods_receipts", "receipt_lines", "inspections", "findings", "corrective_actions", "tickets", "ticket_comments", "documents", "document_versions", "acknowledgements", "courses", "enrolments", "royalty_rules", "sales_reports", "statements", "partner_payments", "payment_allocations", "assets", "licences", "platform_invoices"];
 
 export async function GET(_req: Request, { params }: { params: Promise<{ kind: string }> }) {
   const s = await currentSession(); const { kind } = await params;
@@ -19,9 +19,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ kind: s
 
   if (kind === "company") {
     if (!roleHas("billing", "configure")) return new NextResponse("Only a billing owner can export everything", { status: 403 });
-    const out: Record<string, unknown> = { exported_at: new Date().toISOString(), company: ws.name };
-    await asUser(s.id, async (db) => { for (const t of COMPANY_TABLES) out[t] = await db.q(`select * from ${t} where company_id = $1`, [ws.company_id]); });
-    return new NextResponse(JSON.stringify(out, null, 2), { headers: { "Content-Type": "application/json", "Content-Disposition": `attachment; filename="company-export-${stamp}.json"`, "Cache-Control": "private, no-store" } });
+    const parts = companyExport(s.id, ws.company_id, ws.name), text = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      // A failure part-way breaks the download off, so nobody keeps half a file believing it is whole.
+      async pull(c) { try { const n = await parts.next(); if (n.done) c.close(); else c.enqueue(text.encode(n.value)); } catch (e) { console.error("[export] company", e); c.error(e); } },
+      async cancel() { await parts.return(undefined); },
+    });
+    return new NextResponse(body, { headers: { "Content-Type": "application/json", "Content-Disposition": `attachment; filename="company-export-${stamp}.json"`, "Cache-Control": "private, no-store" } });
   }
   const r = REPORTS[kind];
   if (!r) return new NextResponse("Unknown report", { status: 404 });

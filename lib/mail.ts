@@ -14,8 +14,8 @@ const sent = (id: string) => asService((db) => db.q("update identity.outbox set 
 const notSent = (id: string, e: unknown) => asService((db) => db.q("update identity.outbox set problem = $2 where id = $1", [id, (e as Error).message.slice(0, 300)]));
 
 /** Every message is recorded in identity.outbox; it is also sent when SMTP_URL is set (dev and tests read the outbox). One that fails is tried again by the every-minute job. */
-export async function sendMail(to: string, write: (tr: Tr) => [subject: string, body: string], attachments: File[] = []): Promise<void> {
-  const locale = await localeOf(to), [subject, body] = write((text, ...args) => trIn(locale, text, ...args)), live = !!env().SMTP_URL;
+export async function sendMail(to: string, write: (tr: Tr, date: (v: string) => string) => [subject: string, body: string], attachments: File[] = []): Promise<void> {
+  const locale = await localeOf(to), [subject, body] = write((text, ...args) => trIn(locale, text, ...args), (v) => new Date(v).toLocaleDateString(locale === "es" ? "es" : "en-GB", { dateStyle: "medium" })), live = !!env().SMTP_URL;
   const id = await asService(async (db) => (await db.one<{ id: string }>("insert into identity.outbox(to_email, subject, body, attempts, tried_at, attachments) values ($1,$2,$3,$4,case when $4 > 0 then now() end,$5) returning id",
     [to, subject, body + attachments.map((a) => `\n\n[attachment ${a.filename}, ${a.content.length} bytes]`).join(""), live ? 1 : 0, live && attachments.length ? JSON.stringify(attachments) : null]))!.id);
   if (!live) return;

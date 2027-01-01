@@ -138,6 +138,13 @@ describe("approval routing", () => {
     expect(routeApproval(rules, { kind: "purchase", amountMinor: 1_000 }).id).toBe("any-po");
     expect(routeApproval(rules, { kind: "purchase", amountMinor: 600_000 }).id).toBe("big-po");
   });
+  it("a rule for a branch or department beats the general one there, and never applies elsewhere", () => {
+    const own: ApprovalRule[] = [...rules, { id: "kitchen", priority: 1, when: { kind: "purchase", departmentIds: ["d1"] }, steps: rules[0]!.steps }, { id: "pier", priority: 1, when: { kind: "purchase", branchIds: ["b1"] }, steps: rules[0]!.steps }];
+    expect(routeApproval(own, { kind: "purchase", amountMinor: 1_000, departmentId: "d1" }).id).toBe("kitchen");
+    expect(routeApproval(own, { kind: "purchase", amountMinor: 1_000, branchId: "b1" }).id).toBe("pier");
+    expect(routeApproval(own, { kind: "purchase", amountMinor: 1_000, branchId: "b2", departmentId: "d2" }).id).toBe("any-po");
+    expect(routeApproval(own, { kind: "purchase", amountMinor: 1_000 }).id).toBe("any-po");
+  });
   it("no match is an error, not an auto-approval", () => {
     expect(() => routeApproval(rules, { kind: "refund" })).toThrow(/No approval rule/);
   });

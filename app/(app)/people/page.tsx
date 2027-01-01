@@ -1,3 +1,4 @@
+import { departmentOptions } from "@/lib/data/pickers";
 import { loadLocale, pageTitle, tr } from "@/lib/t";
 import Link from "next/link";
 import { asUser } from "@/lib/db";
@@ -17,8 +18,8 @@ export default async function People({ searchParams }: { searchParams: Promise<{
   const ctx = await requireCtx(); const denied = guard(ctx, "users", { module: "people", what: tr("People & access") }); if (denied) return denied;
   const { ok, err, edit } = await searchParams;
   const d = await asUser(ctx.user.id, async (db) => ({
-    members: await db.q<{ id: string; user_id: string; name: string; email: string; status: string; branch_ids: string[]; brand_ids: string[]; region_ids: string[]; limit: string | null; role_id: string | null; role: string | null }>(
-      `select m.id, m.user_id, coalesce(p.display_name,'') name, coalesce(p.email,'') email, m.status, m.branch_ids, m.brand_ids, m.region_ids, m.approval_limit_minor::text "limit", r.id role_id, r.name role
+    members: await db.q<{ id: string; user_id: string; name: string; email: string; status: string; branch_ids: string[]; brand_ids: string[]; region_ids: string[]; department_ids: string[]; limit: string | null; role_id: string | null; role: string | null }>(
+      `select m.id, m.user_id, coalesce(p.display_name,'') name, coalesce(p.email,'') email, m.status, m.branch_ids, m.brand_ids, m.region_ids, m.department_ids, m.approval_limit_minor::text "limit", r.id role_id, r.name role
          from memberships m left join profiles p on p.id = m.user_id left join membership_roles mr on mr.membership_id = m.id left join roles r on r.id = mr.role_id
         where m.company_id = $1 order by m.status, p.display_name`, [ctx.companyId]),
     invites: await db.q<{ id: string; email: string; role: string; expires_at: string }>("select i.id, i.email, r.name role, i.expires_at from invitations i join roles r on r.id = i.role_id where i.company_id = $1 and i.status = 'pending' and i.expires_at > now() order by i.created_at desc", [ctx.companyId]),
@@ -28,22 +29,23 @@ export default async function People({ searchParams }: { searchParams: Promise<{
     suppliers: await db.q<{ id: string; name: string }>("select id, name from suppliers where company_id = $1 and status = 'approved' order by name", [ctx.companyId]),
     branches: await db.q<{ id: string; name: string }>("select id, name from branches where company_id = $1 and status <> 'closed' order by name", [ctx.companyId]),
     brands: await db.q<{ id: string; name: string }>("select id, name from brands where company_id = $1 and status = 'active' order by name", [ctx.companyId]),
+    departments: await departmentOptions(db, ctx.companyId),
     regions: await db.q<{ id: string; name: string }>("select id, name from regions where company_id = $1 and status = 'active' order by name", [ctx.companyId]),
   }));
   const roleOpts = d.roles.map((r) => ({ value: r.id, label: tr(r.name) }));
   const canInvite = ctx.has("create", "users"), canEdit = ctx.has("edit", "users");
   const branchName = (id: string) => d.branches.find((b) => b.id === id)?.name ?? "branch";
   const nameOf = (list: { id: string; name: string }[], id: string) => list.find((x) => x.id === id)?.name ?? "—";
-  const scopeText = (m: { branch_ids: string[]; brand_ids: string[]; region_ids: string[] }) => {
-    const parts = [...m.region_ids.map((x) => tr("Region {0}", nameOf(d.regions, x))), ...m.brand_ids.map((x) => tr("Brand {0}", nameOf(d.brands, x))), ...m.branch_ids.map(branchName)];
+  const scopeText = (m: { branch_ids: string[]; brand_ids: string[]; region_ids: string[]; department_ids: string[] }) => {
+    const parts = [...m.region_ids.map((x) => tr("Region {0}", nameOf(d.regions, x))), ...m.brand_ids.map((x) => tr("Brand {0}", nameOf(d.brands, x))), ...m.branch_ids.map(branchName), ...m.department_ids.map((x) => tr("Department {0}", nameOf(d.departments, x)))];
     return parts.length ? parts.join(", ") : tr("Whole company");
   };
-  const scopeFields = (cur?: { branch_ids: string[]; brand_ids: string[]; region_ids: string[] }) => (
+  const scopeFields = (cur?: { branch_ids: string[]; brand_ids: string[]; region_ids: string[]; department_ids: string[] }) => (
     <div className="space-y-1.5">
-      {([[tr("Regions"), "region_ids", d.regions, cur?.region_ids], [tr("Brands"), "brand_ids", d.brands, cur?.brand_ids], [tr("Branches"), "branch_ids", d.branches, cur?.branch_ids]] as const).map(([label, name, list, sel]) => list.length > 0 && (
+      {([[tr("Regions"), "region_ids", d.regions, cur?.region_ids], [tr("Brands"), "brand_ids", d.brands, cur?.brand_ids], [tr("Branches"), "branch_ids", d.branches, cur?.branch_ids], [tr("Departments"), "department_ids", d.departments, cur?.department_ids]] as const).map(([label, name, list, sel]) => list.length > 0 && (
         <fieldset key={name}><legend className="mb-0.5 text-sm font-medium">{label}</legend>
           <div className="grid gap-0.5 sm:grid-cols-2">{list.map((b) => <label key={b.id} className="flex min-h-touch items-center gap-1 text-sm"><input type="checkbox" name={name} value={b.id} defaultChecked={sel?.includes(b.id)} />{b.name}</label>)}</div></fieldset>))}
-      <p className="text-xs text-muted">{tr("Tick nothing for the whole company. A region includes the regions beneath it. Ticking several narrows nothing further: a person must match every group you tick.")}</p>
+      <p className="text-xs text-muted">{tr("Tick nothing for the whole company. A region includes the regions beneath it. Ticking several narrows nothing further: a person must match every group you tick.")}{d.departments.length > 0 && ` ${tr("A department limits tasks, tickets, purchasing and approvals to that department's, plus whatever they raised or were given.")}`}</p>
     </div>);
   const editing = d.members.find((m) => m.id === edit);
   return (

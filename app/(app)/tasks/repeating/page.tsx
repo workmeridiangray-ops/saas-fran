@@ -2,7 +2,7 @@ import { loadLocale, pageTitle, tr } from "@/lib/t";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { guard } from "@/lib/guard";
-import { branchOptions, memberOptions } from "@/lib/data/pickers";
+import { branchOptions, memberOptions, departmentOptions } from "@/lib/data/pickers";
 import { Field, FormCard, Select, TextArea } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
@@ -20,7 +20,7 @@ export default async function Repeating({ searchParams }: { searchParams: Promis
     rows: await db.q<{ id: string; title: string; every: string; due_time: string; next_on: string; active: boolean; branch: string | null; assignee: string | null }>(
       `select s.id, s.title, s.every, to_char(s.due_time, 'HH24:MI') due_time, s.next_on::text, s.active, b.name branch, p.name assignee from task_schedules s left join branches b on b.id = s.branch_id
          left join public.company_people($1) p on p.user_id = s.assignee_id where s.company_id = $1 order by s.active desc, s.next_on, s.title limit 300`, [ctx.companyId]),
-    branches: canAdd ? await branchOptions(db, ctx.companyId) : [], people: canAdd ? await memberOptions(db, ctx.companyId) : [] }));
+    branches: canAdd ? await branchOptions(db, ctx.companyId) : [], people: canAdd ? await memberOptions(db, ctx.companyId) : [], departments: canAdd ? await departmentOptions(db, ctx.companyId) : [] }));
   return (
     <>
       <PageHeader title={tr("Repeating tasks")} description={tr("Set the work once. A task appears on each day it's due, where the branch is.")} actions={<ButtonLink href="/tasks">{tr("All tasks")}</ButtonLink>} />
@@ -41,6 +41,7 @@ export default async function Repeating({ searchParams }: { searchParams: Promis
             <Field label={tr("Due at")} name="due_time" type="time" required defaultValue="17:00" hint={tr("In the branch's time zone.")} />
             <Select label={tr("Priority")} name="priority" defaultValue="normal" options={["low", "normal", "high", "urgent"].map((v) => ({ value: v, label: tr(titleCase(v)) }))} />
             <Select label={tr("Branch")} name="branch_id" placeholder={tr("Company-wide")} options={d.branches.map((b) => ({ value: b.id, label: b.name }))} />
+            {d.departments.length > 0 && <Select label={tr("Department")} name="department_id" placeholder={tr("None")} options={d.departments.map((x) => ({ value: x.id, label: x.name }))} />}
             <Select label={tr("Assign to")} name="assignee_id" placeholder={tr("Unassigned")} options={d.people.map((p) => ({ value: p.user_id, label: p.name }))} />
           </div>
           <label className="flex min-h-touch items-center gap-1 text-sm"><input type="checkbox" name="requires_evidence" /> {tr("Require proof of completion")}</label>

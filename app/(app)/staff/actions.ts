@@ -11,9 +11,9 @@ const save = async (f: FormData, table: "staff_profiles" | "staff_contacts" | "s
   return run(at, at, message, async () => { if (!(await asUser(ctx.user.id, async (db) => { await notChangedSince(db, table, user, ctx.companyId, f); return db.q(`update ${table} set ${sql} where company_id = $1 and user_id = $2 returning id`, [ctx.companyId, user, ...values(f)]); })).length) fail("You can't change this person's record."); });
 };
 export async function saveJob(f: FormData) {
-  return save(f, "staff_profiles", "Job details saved.", "job_title = $3, employment = $4, started_on = $5, ends_on = $6", (x) => {
+  return save(f, "staff_profiles", "Job details saved.", "job_title = $3, employment = $4, started_on = $5, ends_on = $6, department_id = $7", (x) => {
     const from = day(x, "started_on"), to = day(x, "ends_on"); if (from && to && to < from) fail("The last day can't be before the first.");
-    return [str(x, "job_title").slice(0, 120), ["full_time", "part_time", "temporary", "contractor"].includes(str(x, "employment")) ? str(x, "employment") : "full_time", from, to]; });
+    return [str(x, "job_title").slice(0, 120), ["full_time", "part_time", "temporary", "contractor"].includes(str(x, "employment")) ? str(x, "employment") : "full_time", from, to, /^[0-9a-f-]{36}$/i.test(str(x, "department_id")) ? str(x, "department_id") : null]; });
 }
 export async function saveContact(f: FormData) {
   return save(f, "staff_contacts", "Contact details saved.", "phone = $3, emergency_name = $4, emergency_phone = $5, emergency_relation = $6", (x) => {

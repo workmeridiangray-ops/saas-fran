@@ -16,7 +16,17 @@ export async function useStock(f: FormData) {
 }
 export async function transferStock(f: FormData) {
   const ctx = await requireCtx(); const from = uuid(f, "from"), to = uuid(f, "to"), item = uuid(f, "item_id");
-  return run("/stock", "/stock", "Stock transferred.", async () => { const n = qty(f, "qty", "Quantity"); await asUser(ctx.user.id, (db) => db.q("select public.transfer_stock($1,$2,$3,$4,$5)", [from, to, item, n, str(f, "note")])); });
+  return run("/stock", "/stock?tab=transfers", "On its way. The other branch says what arrived.", async () => { const n = qty(f, "qty", "Quantity"); await asUser(ctx.user.id, (db) => db.q("select public.transfer_stock($1,$2,$3,$4,$5)", [from, to, item, n, str(f, "note")])); });
+}
+export async function receiveTransfer(f: FormData) {
+  const ctx = await requireCtx(), id = uuid(f, "id"), at = "/stock?tab=transfers";
+  return run(at, at, "Received and added to stock.", async () => {
+    const n = Number(str(f, "qty")); if (!str(f, "qty") || !(n >= 0) || Math.round(n * 1000) / 1000 !== n) fail("Enter how many arrived, with at most 3 decimals.");
+    await asUser(ctx.user.id, (db) => db.q("select public.receive_transfer($1,$2,$3)", [id, n, str(f, "note")])); });
+}
+export async function cancelTransfer(f: FormData) {
+  const ctx = await requireCtx(), id = uuid(f, "id"), at = "/stock?tab=transfers";
+  return run(at, at, "Transfer cancelled. The stock is back where it came from.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.cancel_transfer($1,$2)", [id, str(f, "note")])); });
 }
 export async function countStock(f: FormData) {
   const ctx = await requireCtx(); const branch = uuid(f, "branch_id"), item = uuid(f, "item_id");

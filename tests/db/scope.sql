@@ -51,7 +51,9 @@ select t.denied('wastage needs a reason', $$insert into stock_movements(company_
 select t.denied('movements cannot be edited', $$update stock_movements set qty = 999$$);
 select t.denied('movements cannot be deleted', $$delete from stock_movements$$);
 select transfer_stock('44444444-2222-0000-0000-000000000001', '44444444-2222-0000-0000-000000000003', '44444444-5555-0000-0000-000000000001', 4, 'restock South');
-select t.check('a transfer moves stock between branches', (select qty from stock_levels where branch_id = '44444444-2222-0000-0000-000000000001') = 6 and (select qty from stock_levels where branch_id = '44444444-2222-0000-0000-000000000003') = 4);
+select t.check('what was sent is on its way, not yet there', (select qty from stock_levels where branch_id = '44444444-2222-0000-0000-000000000001') = 6 and not exists (select 1 from stock_levels where branch_id = '44444444-2222-0000-0000-000000000003' and qty > 0));
+select receive_transfer((select id from stock_transfers where status = 'on_the_way'), 4);
+select t.check('a received transfer moves stock between branches', (select qty from stock_levels where branch_id = '44444444-2222-0000-0000-000000000001') = 6 and (select qty from stock_levels where branch_id = '44444444-2222-0000-0000-000000000003') = 4);
 select t.denied('cannot transfer more than is there', $$select transfer_stock('44444444-2222-0000-0000-000000000001', '44444444-2222-0000-0000-000000000003', '44444444-5555-0000-0000-000000000001', 50, '')$$);
 select t.check('a count records only the difference', record_count('44444444-2222-0000-0000-000000000001', '44444444-5555-0000-0000-000000000001', 5, 'one spilt') = -1);
 select t.denied('a differing count needs a reason', $$select record_count('44444444-2222-0000-0000-000000000001', '44444444-5555-0000-0000-000000000001', 1, '')$$);

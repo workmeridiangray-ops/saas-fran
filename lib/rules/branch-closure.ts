@@ -27,7 +27,7 @@ export function closureChecklist(s: BranchSnapshot, carriedOver: ClosureItemId[]
   });
   return [
     mk("orders", "Pending orders", s.pendingOrders, "Complete or cancel each order"),
-    mk("stock", "Stock on hand", s.stockUnitsOnHand, "Transfer to another location or record write-off"),
+    mk("stock", "Items in stock or on their way", s.stockUnitsOnHand, "Send them to another branch, or count them down to nothing"),
     mk("dues", "Open dues", s.openDuesMinor, "Settle, or approve a write-off with a reason"),
     mk("assets", "Assigned assets", s.assetsAssigned, "Transfer or approve disposal"),
     mk("integrations", "Active integrations", s.activeIntegrations, "Disconnect or move to another branch"),

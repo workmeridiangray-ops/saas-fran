@@ -20,8 +20,8 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
   const { id } = await params; const { ok, err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
-    const t = await db.one<{ id: string; title: string; description: string; status: string; priority: string; due_at: string | null; requires_evidence: boolean; evidence_note: string | null; completed_at: string | null; branch: string | null; tz: string | null; assignee: string | null; creator: string | null }>(
-      `select t.*, b.name branch, b.timezone tz, coalesce(nullif(pa.display_name,''), pa.email) assignee, coalesce(nullif(pc.display_name,''), pc.email) creator
+    const t = await db.one<{ id: string; title: string; description: string; status: string; priority: string; due_at: string | null; requires_evidence: boolean; evidence_note: string | null; completed_at: string | null; branch: string | null; department: string | null; tz: string | null; assignee: string | null; creator: string | null }>(
+      `select t.*, b.name branch, (select name from departments where id = t.department_id) department, b.timezone tz, coalesce(nullif(pa.display_name,''), pa.email) assignee, coalesce(nullif(pc.display_name,''), pc.email) creator
          from tasks t left join branches b on b.id = t.branch_id left join profiles pa on pa.id = t.assignee_id left join profiles pc on pc.id = t.created_by where t.id = $1`, [id]);
     return t ? { t, needs: await db.q<{ id: string; title: string | null; status: string | null }>("select l.needs_id id, n.title, n.status from task_needs l left join tasks n on n.id = l.needs_id where l.task_id = $1 order by n.title", [id]),
       open: await db.q<{ id: string; title: string; branch: string | null }>("select o.id, o.title, b.name branch from tasks o left join branches b on b.id = o.branch_id where o.company_id = $2 and o.id <> $1 and o.status in ('open','in_progress','blocked') and not exists (select 1 from task_needs l where l.task_id = $1 and l.needs_id = o.id) order by (o.branch_id is not distinct from (select branch_id from tasks where id = $1)) desc, o.due_at nulls last, o.title limit 200", [id, ctx.companyId]), comments: await db.q<{ body: string; created_at: string; author: string }>("select c.body, c.created_at, coalesce(nullif(p.display_name,''), p.email) author from task_comments c join profiles p on p.id = c.author_id where c.task_id = $1 order by c.created_at", [id]) } : null;
@@ -31,7 +31,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
   return (
     <>
       <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/tasks" className="text-brand underline">{tr("Tasks")}</Link> / {t.title}</nav>
-      <PageHeader title={t.title} description={tr("{0} · assigned to {1} · created by {2}", t.branch ?? tr("Company-wide"), t.assignee ?? tr("nobody"), t.creator ?? "—")} actions={<Status tone={TONE[t.status] ?? "neutral"}>{tr(titleCase(t.status))}</Status>} />
+      <PageHeader title={t.title} description={tr("{0} · assigned to {1} · created by {2}", [t.branch ?? tr("Company-wide"), t.department].filter(Boolean).join(", "), t.assignee ?? tr("nobody"), t.creator ?? "—")} actions={<Status tone={TONE[t.status] ?? "neutral"}>{tr(titleCase(t.status))}</Status>} />
       <Flash ok={ok} err={err} />
       <CustomValuesList entity="tasks" id={t.id} userId={ctx.user.id} companyId={ctx.companyId} />
       <div className="grid gap-3 lg:grid-cols-[1fr_22rem]">
@@ -53,6 +53,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
           {closed ? <><p className="mb-1 text-sm text-muted">{tr("This task is {0}. Reopen it to continue.", tr(titleCase(t.status)).toLowerCase())}</p>{btn("open", tr("Reopen"))}</> : (
             <div className="space-y-2">
               <div className="flex flex-wrap gap-1">{t.status !== "in_progress" && btn("in_progress", tr("Start"))}{t.status !== "blocked" && btn("blocked", tr("Mark blocked"))}{btn("cancelled", tr("Cancel task"), "danger")}</div>
+              {ctx.has("edit", "tasks") && <Link href={`/tasks/bulk?${new URLSearchParams({ id, back: `/tasks/${id}` })}`} className="inline-flex min-h-touch items-center text-sm font-medium text-brand">{tr("Change who, when or how urgent")}</Link>}
               <form action={setTaskStatus} className="space-y-1.5 border-t border-line pt-2"><input type="hidden" name="id" value={id} /><input type="hidden" name="to" value="done" />
                 <Field label={t.requires_evidence ? tr("Proof of completion (required)") : tr("Completion note")} name="evidence_note" required={t.requires_evidence} hint={t.requires_evidence ? tr("Say what was done and where the evidence is.") : undefined} />
                 <SubmitButton pending={tr("Completing…")}>{tr("Mark done")}</SubmitButton></form>

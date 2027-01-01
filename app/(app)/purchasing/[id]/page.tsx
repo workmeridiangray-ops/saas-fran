@@ -21,8 +21,8 @@ export default async function RequisitionPage({ params, searchParams }: { params
   const { id } = await params; const { ok, err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
-    const r = await db.one<{ id: string; number: string; status: string; total_minor: string; note: string; created_at: string; branch: string; supplier: string; requester: string | null; requester_id: string }>(
-      "select r.*, b.name branch, s.name supplier, coalesce(nullif(p.display_name,''), p.email) requester from requisitions r join branches b on b.id = r.branch_id join suppliers s on s.id = r.supplier_id left join profiles p on p.id = r.requester_id where r.id = $1", [id]);
+    const r = await db.one<{ id: string; number: string; status: string; total_minor: string; note: string; created_at: string; branch: string; department: string | null; supplier: string; requester: string | null; requester_id: string }>(
+      "select r.*, b.name branch, (select name from departments where id = r.department_id) department, s.name supplier, coalesce(nullif(p.display_name,''), p.email) requester from requisitions r join branches b on b.id = r.branch_id join suppliers s on s.id = r.supplier_id left join profiles p on p.id = r.requester_id where r.id = $1", [id]);
     if (!r) return null;
     return { r,
       lines: await db.q<{ name: string; sku: string; qty: string; unit_price_minor: string; tax_bp: number }>("select i.name, i.sku, l.qty, l.unit_price_minor, i.tax_bp from requisition_lines l join catalog_items i on i.id = l.item_id where l.requisition_id = $1", [id]),
@@ -34,7 +34,7 @@ export default async function RequisitionPage({ params, searchParams }: { params
   return (
     <>
       <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/purchasing" className="text-brand underline">{tr("Purchasing")}</Link> / {r.number}</nav>
-      <PageHeader title={r.number} description={tr("{0} → {1} · requested by {2} on {3}", r.supplier, r.branch, r.requester ?? "—", fmtDateTime(r.created_at, ctx.company.timezone))} actions={<Status tone={TONE[r.status] ?? "neutral"}>{tr(titleCase(r.status))}</Status>} />
+      <PageHeader title={r.number} description={tr("{0} → {1} · requested by {2} on {3}", r.supplier, [r.branch, r.department].filter(Boolean).join(", "), r.requester ?? "—", fmtDateTime(r.created_at, ctx.company.timezone))} actions={<Status tone={TONE[r.status] ?? "neutral"}>{tr(titleCase(r.status))}</Status>} />
       <Flash ok={ok} err={err} />
       <div className="mb-2 flex flex-wrap gap-1">
         {(r.status === "draft" || r.status === "rejected") && r.requester_id === ctx.user.id && <>{post(submitRequisition, r.status === "rejected" ? tr("Resubmit for approval") : tr("Submit for approval"))}{post(cancelRequisition, tr("Cancel requisition"), "danger")}</>}

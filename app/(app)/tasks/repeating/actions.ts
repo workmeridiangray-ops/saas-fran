@@ -15,8 +15,8 @@ export async function addSchedule(f: FormData) {
     await asUser(ctx.user.id, async (db) => {
       const branch = opt(f, "branch_id");
       if ((await db.one<{ past: boolean }>("select $2::date < (now() at time zone coalesce((select timezone from branches where id = $1), $3))::date past", [branch, start, ctx.company.timezone]))!.past) fail("The first day can't be in the past.");
-      await db.q(`insert into task_schedules(company_id, branch_id, title, description, assignee_id, created_by, priority, requires_evidence, every, due_time, start_on, next_on)
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date, app.next_repeat($9, $11::date, $11::date - 1))`, [ctx.companyId, branch, title, str(f, "description"), opt(f, "assignee_id"), ctx.user.id, priority, f.get("requires_evidence") === "on", every, time, start]);
+      await db.q(`insert into task_schedules(company_id, branch_id, title, description, assignee_id, created_by, priority, requires_evidence, every, due_time, start_on, next_on, department_id)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date, app.next_repeat($9, $11::date, $11::date - 1), $12)`, [ctx.companyId, branch, title, str(f, "description"), opt(f, "assignee_id"), ctx.user.id, priority, f.get("requires_evidence") === "on", every, time, start, opt(f, "department_id")]);
     });
   });
 }

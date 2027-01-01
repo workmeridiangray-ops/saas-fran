@@ -28,12 +28,12 @@ export async function createCourse(f: FormData) {
 export async function assignCourse(f: FormData) {
   const ctx = await requireCtx(); const course = uuid(f, "course_id"); const users = f.getAll("user_ids").map(String).filter((u) => /^[0-9a-f-]{36}$/i.test(u));
   return run(`/training/${course}`, `/training/${course}`, `Assigned to ${users.length} ${users.length === 1 ? "person" : "people"}.`, async () => {
-    if (users.length === 0) fail("Choose at least one person.");
+    if (users.length === 0) fail("Choose at least one person."); const due = str(f, "due_on"); if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) fail("That date isn't valid.");
     await asUser(ctx.user.id, async (db) => {
       for (const u of users) {
         // Retraining: an expired or failed enrolment is reset to assigned; a current pass is left alone.
-        await db.q(`insert into enrolments(company_id, course_id, user_id) values ($1,$2,$3)
-                    on conflict (course_id, user_id) do update set status = 'assigned', attempts = 0, score = null where enrolments.status <> 'passed' or enrolments.expires_at < now()`, [ctx.companyId, course, u]);
+        await db.q(`insert into enrolments(company_id, course_id, user_id, due_on) values ($1,$2,$3,$4)
+                    on conflict (course_id, user_id) do update set status = 'assigned', attempts = 0, score = null, due_on = coalesce(excluded.due_on, enrolments.due_on), reminded_at = null where enrolments.status <> 'passed' or enrolments.expires_at < now()`, [ctx.companyId, course, u, due || null]);
         await db.q("insert into notifications(company_id, user_id, title, body, href) values ($1,$2,'Training assigned','', $3)", [ctx.companyId, u, `/training/${course}`]);
       }
     });
@@ -101,4 +101,20 @@ export async function saveAttendance(f: FormData) {
 export async function cancelSession(f: FormData) {
   const ctx = await requireCtx(); const id = uuid(f, "id"), at = `/training/sessions/${id}`;
   return run(at, at, "Session cancelled. Everyone invited has been told.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.cancel_session($1)", [id])); });
+}
+/** Who must take a course or path. Saving one gives it to everyone it covers straight away. */
+export async function addCourseRule(f: FormData) {
+  const ctx = await requireCtx(), at = "/training/rules";
+  return run(at, at, "Rule saved. Everyone it covers has the course on their list.", async () => {
+    const [kind, id] = str(f, "what").split(":"); if (!["course", "path"].includes(kind ?? "") || !/^[0-9a-f-]{36}$/i.test(id ?? "")) fail("Choose a course.");
+    const days = Number(str(f, "due_days")); if (!Number.isInteger(days) || days < 1 || days > 365) fail("Give them between 1 and 365 days.");
+    const roles = [...new Set(f.getAll("role_ids").map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))];
+    await asUser(ctx.user.id, async (db) => {
+      if (await db.one("select 1 from course_rules where company_id = $1 and active and coalesce(course_id, path_id) = $2", [ctx.companyId, id])) fail("There is already a rule for that one. Remove it first.");
+      await db.q(`insert into course_rules(company_id, ${kind === "path" ? "path_id" : "course_id"}, role_ids, due_days) values ($1,$2,$3,$4)`, [ctx.companyId, id, roles, days]); });
+  });
+}
+export async function endCourseRule(f: FormData) {
+  const ctx = await requireCtx(), at = "/training/rules", id = uuid(f, "id");
+  return run(at, at, "Rule removed. People who already have the course keep it.", async () => { if (!(await asUser(ctx.user.id, (db) => db.q("update course_rules set active = false where id = $1 returning id", [id]))).length) fail("You can't change that rule."); });
 }

@@ -14,7 +14,7 @@ import { Flash } from "@/components/ui/flash";
 import { Alert, ButtonLink, PageHeader, Panel, Status, TableWrap, Td, Th } from "@/components/ui";
 
 export const generateMetadata = pageTitle("Close branch");
-const LINK: Record<string, string> = { orders: "/purchasing?tab=orders", dues: "/royalties?tab=statements", assets: "/assets", tasks: "/tasks" };
+const LINK: Record<string, string> = { orders: "/purchasing?tab=orders", dues: "/royalties?tab=statements", assets: "/assets", stock: `/stock`, tasks: "/tasks" };
 
 export default async function CloseBranch({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   await loadLocale();
@@ -26,7 +26,7 @@ export default async function CloseBranch({ params, searchParams }: { params: Pr
     return b ? { b, snap: await loadClosureSnapshot(db, ctx.companyId, id) } : null;
   });
   if (!d) notFound();
-  const items = closureChecklist(d.snap).filter((i) => !["stock", "integrations", "users"].includes(i.id));
+  const items = closureChecklist(d.snap).filter((i) => !["integrations", "users"].includes(i.id));
   const ready = canClose(items); const plan = accessRemovalPlan(d.snap);
   const unresolved = items.filter((i) => !i.resolved);
   if (d.b.status === "closed") return <Alert tone="info" title={tr("{0} is already closed", d.b.name)} />;
