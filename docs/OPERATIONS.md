@@ -39,14 +39,16 @@ DATABASE_URL=... bash scripts/make-staff.sh you@yourcompany.com super_admin
 
 ## Scheduled jobs
 Two calls, both with `Authorization: Bearer $CRON_SECRET`:
-- **Every minute:** `POST /api/cron/webhooks`, which sends due webhook deliveries, retries failures, and writes the repeating tasks that are due where each branch is. Needed even if nobody uses webhooks.
+- **Every minute:** `POST /api/cron/webhooks`, which sends due webhook deliveries, retries failures, writes the repeating tasks that are due where each branch is, plans repeating inspections, and tries failed emails again (six times in a day). Needed even if nobody uses webhooks.
 - **Daily:** `POST /api/cron/renewals` (below).
 
 ## Daily job
 ```bash
 curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/renewals"
 ```
-It is safe to run repeatedly. It: invoices subscriptions whose period ended; applies scheduled plan changes; marks unpaid companies past-due, then read-only after 7 days; escalates late tickets and tasks; releases lapsed territory reservations, activates and expires agreements and sends renewal reminders; emails due scheduled reports; delivers webhooks; deletes companies past their retention period. If it stops running, nobody is invoiced and nobody is suspended.
+It is safe to run repeatedly. It: invoices subscriptions whose period ended; applies scheduled plan changes; marks unpaid companies past-due, then read-only after 7 days; escalates late tickets and tasks; releases lapsed territory reservations, activates and expires agreements and sends renewal reminders; reminds people about equipment services and skills that need checking again; gives each role the training it needs and reminds people of dates; emails new invoices, late notices and receipts to each company's billing contacts (the owners, if none are set); emails due scheduled reports; delivers webhooks; deletes companies past their retention period. If it stops running, nobody is invoiced and nobody is suspended.
+
+Both calls answer **500 if any job failed**. The others have still run. `/platform/health` shows each job's last run and its error, and turns a job red when it has been quiet for too long.
 
 ## Payments
 Invoices are issued automatically at the plan's price. Without Stripe keys, customers pay by bank transfer and a billing admin presses **Mark paid** in `/platform/invoices`, which reactivates the company.
@@ -58,7 +60,7 @@ Invoices are issued automatically at the plan's price. Without Stripe keys, cust
 
 Card details never reach this app: customers pay on Stripe's page. An invoice is marked paid only by a signed message from Stripe whose amount and currency match. Currencies without cents (such as JPY) can't be paid by card.
 
-**Check these by hand.** The log line `[billing] checkout ...: mismatch` means the amount didn't match the invoice; `duplicate` means an invoice that was already paid was paid again. In both cases Stripe holds money that the app didn't apply, so refund it in Stripe. Refunds and disputes made in Stripe are not written back to the invoice.
+**Check these by hand.** The log line `[billing] checkout ...: mismatch` means the amount didn't match the invoice; `duplicate` means an invoice that was already paid was paid again. In both cases Stripe holds money that the app didn't apply, so refund it in Stripe. Make refunds from `/platform/invoices/[id]`: that sends them to Stripe and records a credit note. Refunds and disputes made directly in Stripe are not written back to the invoice.
 
 Franchise royalties are a different ledger (`statements`, `partner_payments`). The platform never collects them; partners' payments are recorded by the brand.
 
@@ -100,11 +102,15 @@ Uploaded files live in the database, so a database backup covers them. **Test a 
 
 ## Monitoring
 - `GET /api/health` returns 200 when the app can reach the database, 503 otherwise. Point an uptime monitor at it.
+- `/platform/health` (platform staff) lists background jobs, email that failed (with a button to send it again) and webhooks.
 - Logs go to stdout. Database errors that aren't user mistakes are logged as `[db]`; failed mail as `[mail]`.
 - Watch: `[billing]` lines (a payment that needs you), failed cron runs, `identity.outbox` rows with `sent_at is null` for more than a few minutes, and open invoices past due.
 
+## Public pages and ready-made forms
+Terms, privacy and about texts are written in `/platform/pages`, in English and Spanish. Ready-made checklists and inspection forms for each industry are kept in `/platform/forms`; a company that uses one gets its own copy, so later changes don't affect it.
+
 ## Data lifecycle
-- **Close**: an owner presses *Start closure* (Plan & billing). The workspace stays readable and exportable (JSON export of every table, CSV reports).
+- **Close**: an owner presses *Start closure* (Plan & billing). The workspace stays readable and exportable (one JSON file with every table and the uploaded files as base64, plus CSV reports). Keys, webhook secrets, join codes and people's private screen settings are not in it.
 - **Delete**: after `RETENTION_DAYS` the daily job deletes the company's data, in every table. SaaS invoices are copied to `retained_invoices` first; the audit log (field names only) is kept.
 - **Export on request**: the owner can download everything at any time, including while suspended.
 - Individual people's accounts (`identity.users`) are separate from companies; deleting a person on request is a manual operator task: remove their memberships, anonymise their profile, delete the user row.

@@ -30,7 +30,7 @@ await step("add the first branch", async () => {
   await page.getByRole("heading", { name: "Downtown" }).waitFor({ timeout: 8000 });
 });
 await step("the branch appears in the list and search finds it", async () => {
-  await page.goto(BASE + "/branches?q=downt"); await page.getByRole("link", { name: "Downtown" }).waitFor({ timeout: 8000 });
+  await page.goto(BASE + "/branches?q=downt"); await page.locator("main").getByRole("link", { name: "Downtown", exact: true }).waitFor({ timeout: 8000 });
   await page.goto(BASE + "/branches?q=zzz"); await page.getByText("No branches match").waitFor({ timeout: 8000 });
 });
 await step("duplicate branch code gives a clear error and saves nothing", async () => {

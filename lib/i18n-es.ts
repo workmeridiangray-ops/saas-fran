@@ -3810,4 +3810,6 @@ export const ES: Record<string, string> = {
   "We have received {0} for invoice {1} of {2}. Thank you.\n\nYour invoices: {3}": "Hemos recibido {0} por la factura {1} de {2}. Gracias.\n\nTus facturas: {3}",
   "Invoice {0} of {1} for {2} was due on {3} and hasn't been paid yet. If you have just paid, there is nothing more to do.\n\nSee it and pay: {4}": "La factura {0} de {1} por {2} vencía el {3} y aún no está pagada. Si acabas de pagarla, no tienes que hacer nada más.\n\nVerla y pagar: {4}",
   "There is a new invoice for {0}: {1}, {2}, due on {3}.\n\nSee it and pay: {4}": "Hay una factura nueva de {0}: {1}, {2}, con vencimiento el {3}.\n\nVerla y pagar: {4}",
+  "Ticket category": "Categoría de ticket",
+  "Training rule": "Regla de formación",
 };

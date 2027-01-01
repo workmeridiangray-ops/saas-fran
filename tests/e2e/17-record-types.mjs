@@ -45,12 +45,12 @@ await step("the database refuses a skipped step even if the screen is bypassed",
 });
 await step("the record shows in the list and filters by status", async () => {
   const slug = (await q("select slug from record_types where plural = $1", [PL]))[0].slug;
-  await owner.goto(BASE + "/records/" + slug); await owner.getByRole("link", { name: "Pier inspection" }).waitFor();
+  await owner.goto(BASE + "/records/" + slug); await owner.locator("main").getByRole("link", { name: "Pier inspection", exact: true }).waitFor();
   await owner.getByRole("link", { name: "Planned", exact: true }).click(); await owner.getByText(/No .* yet/).waitFor();
 }, owner);
 await step("an employee without a records grant doesn't see the type or its records", async () => {
   await emp.goto(BASE + "/"); expect(await emp.getByRole("navigation", { name: "Main" }).getByRole("link", { name: PL }).count() === 0, "type in the menu");
-  const slug = (await q("select slug from record_types where plural = $1", [PL]))[0].slug; await emp.goto(BASE + "/records/" + slug); expect(await emp.getByRole("link", { name: "Pier inspection" }).count() === 0, "record visible");
+  const slug = (await q("select slug from record_types where plural = $1", [PL]))[0].slug; await emp.goto(BASE + "/records/" + slug); expect(await emp.locator("main").getByRole("link", { name: "Pier inspection", exact: true }).count() === 0, "record visible");
 });
 await step("archiving the type removes it from the menu and blocks new records", async () => {
   await owner.goto(BASE + "/studio"); await owner.locator("li", { hasText: PL }).getByRole("button", { name: "Archive" }).click(); await owner.getByText(/Record type archived/).waitFor();

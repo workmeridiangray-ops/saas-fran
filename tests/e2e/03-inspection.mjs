@@ -29,7 +29,7 @@ await step("completing scores 62.5% and raises a critical finding", async () => 
   await insp.getByText("62.5%").waitFor(); await insp.getByText("Critical failure").first().waitFor();
 });
 await step("the inspector assigns a corrective action to the manager", async () => {
-  await insp.getByRole("link", { name: "Safety equipment present and in date" }).click();
+  await insp.locator("main").getByRole("link", { name: "Safety equipment present and in date", exact: true }).click();
   await insp.getByLabel("Assign to").selectOption({ label: "Mia Manager" }); await insp.getByLabel("Due").fill("2026-12-01"); await insp.getByLabel("What must be fixed").fill("Replace the extinguisher");
   await insp.getByRole("button", { name: "Assign action" }).click(); await insp.getByText("Corrective action assigned.").waitFor(); findingUrl = insp.url().split("?")[0];
 });

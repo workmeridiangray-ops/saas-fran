@@ -29,7 +29,7 @@ await step("turning the condition off removes the value it no longer needs", asy
   await p.getByLabel("Gas on site").uncheck(); await p.getByRole("button", { name: "Save changes" }).click(); await p.waitForFunction(() => document.querySelector("input[name=cf_gas_on_site]")?.checked === false && !document.querySelector("form [disabled][type=submit]")); await p.reload(); const [r] = await q("select r.custom from records r join companies c on c.id = r.company_id where c.name = $1 and title = 'Spring visit'", [CO]); expect(!("certificate_number" in r.custom), JSON.stringify(r));
 }, p);
 await step("linked records lead to each other", async () => {
-  await p.getByRole("link", { name: "SIT-0001 · Pier 9" }).click(); await p.getByRole("heading", { name: "Pier 9" }).waitFor(); await p.getByText("Linked from").waitFor(); await p.getByRole("link", { name: /Spring visit/ }).click(); await p.getByRole("heading", { name: "Spring visit" }).waitFor();
+  await p.locator("main").getByRole("link", { name: "SIT-0001 · Pier 9", exact: true }).click(); await p.getByRole("heading", { name: "Pier 9" }).waitFor(); await p.getByText("Linked from").waitFor(); await p.locator("main").getByRole("link", { name: /Spring visit/ }).click(); await p.getByRole("heading", { name: "Spring visit" }).waitFor();
 }, p);
 await step("the owner sets an approval rule and three automatic actions", async () => {
   await p.goto(BASE + "/studio"); await p.getByRole("link", { name: "Approvals and automatic actions for Visits" }).click(); await p.getByLabel("Signed off").check(); await save("Save approval rule", "Approval rule saved.");

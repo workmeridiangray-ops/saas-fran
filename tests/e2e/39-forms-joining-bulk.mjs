@@ -45,7 +45,7 @@ await step("coming back after a suspension gives only the new role", async () =>
 }, owner);
 await step("a skill is recorded and the register shows the gap", async () => {
   const uid = (await q("select id from profiles where email = $1", [mgrEmail]))[0].id; await owner.goto(`${BASE}/staff/${uid}`); await f(owner, "Skill").fill("Forklift"); await owner.getByLabel("Valid until (optional)").fill(localDay(10)); await press(owner, "Save skill"); await said(owner, "Skill saved.");
-  await owner.goto(BASE + "/staff/skills"); await said(owner, "Only one person"); await owner.getByRole("link", { name: "Forklift" }).click(); await said(owner, "Moe Manager"); await said(owner, "Soon"); expect((await cron("renewals")).ok, "daily job"); expect((await q("select count(*)::int n from notifications where company_id = $1 and title like 'A skill needs%'", [cid]))[0].n === 2, "both reminded");
+  await owner.goto(BASE + "/staff/skills"); await said(owner, "Only one person"); await owner.locator("main").getByRole("link", { name: "Forklift", exact: true }).click(); await said(owner, "Moe Manager"); await said(owner, "Soon"); expect((await cron("renewals")).ok, "daily job"); expect((await q("select count(*)::int n from notifications where company_id = $1 and title like 'A skill needs%'", [cid]))[0].n === 2, "both reminded");
 }, owner);
 await step("lists come in pages", async () => {
   await q("insert into tasks(company_id, branch_id, title, created_by, priority) select $1, case when n % 2 = 0 then $2::uuid else $3::uuid end, 'Job ' || lpad(n::text, 3, '0'), m.user_id, 'normal' from generate_series(1, 60) n cross join (select user_id from memberships where company_id = $1 order by created_at limit 1) m", [cid, b1, b2]);

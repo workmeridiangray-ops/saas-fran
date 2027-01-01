@@ -64,7 +64,7 @@ await step("a contractor is invited, gets a task, and sees only that", async () 
   const [{ user_id: cid }] = await q("select m.user_id from memberships m join profiles p on p.id = m.user_id where m.company_id = $1 and lower(p.email) = $2", [companyId, conEmail.toLowerCase()]);
   const [{ user_id: oid }] = await q("select m.user_id from memberships m join profiles p on p.id = m.user_id where m.company_id = $1 and lower(p.email) = $2", [companyId, ownerEmail.toLowerCase()]);
   await q("insert into tasks(company_id, title, assignee_id, created_by) values ($1,'Repair the gate',$2,$3), ($1,'Staff rota',$3,$3)", [companyId, cid, oid]);
-  await con.goto(BASE + "/portal"); await con.getByRole("link", { name: "Repair the gate" }).waitFor(); expect(await con.getByText("Staff rota").count() === 0, "contractor sees someone else's task");
+  await con.goto(BASE + "/portal"); await con.locator("main").getByRole("link", { name: "Repair the gate", exact: true }).waitFor(); expect(await con.getByText("Staff rota").count() === 0, "contractor sees someone else's task");
 });
 await step("a contractor can't reach people, purchasing or billing, or invite anyone", async () => {
   for (const p of ["/people", "/purchasing", "/billing", "/branches"]) { await con.goto(BASE + p); expect(await con.getByRole("table").count() === 0 && await con.getByRole("button", { name: /Add|Invite|Send/ }).count() === 0, `${p} shows data to a contractor`); }

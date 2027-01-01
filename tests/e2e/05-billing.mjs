@@ -46,7 +46,7 @@ await step("an invoice cannot be edited after issue", async () => {
 await step("a long-unpaid company becomes read-only but stays readable and exportable", async () => {
   await q("update platform_invoices set due_at = now() - interval '12 days' where company_id = (select id from companies where name = $1)", [CO]);
   await cron("test-cron-secret-0123456789"); expect(await companyStatus() === "suspended", await companyStatus());
-  await owner.goto(BASE + "/branches"); await owner.getByText(/read-only until the open invoice is paid/).waitFor(); await owner.getByRole("link", { name: "One" }).waitFor();
+  await owner.goto(BASE + "/branches"); await owner.getByText(/read-only until the open invoice is paid/).waitFor(); await owner.locator("main").getByRole("link", { name: "One", exact: true }).waitFor();
   await owner.goto(BASE + "/tasks/new"); await owner.getByRole("heading", { name: "This workspace is read-only" }).waitFor(); expect(await owner.getByLabel("Title").count() === 0, "create form shown while suspended");
   const exp = await fetchIn(owner, "/api/export/company"); expect(exp.status === 200 && JSON.parse(exp.text).branches.length === 4, "export unavailable while suspended: " + exp.status);
 });

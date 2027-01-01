@@ -16,7 +16,7 @@ await step("a regional manager invited with a region scope sees only that region
   await owner.goto(BASE + "/people"); await owner.getByLabel("Email").fill(mgrEmail); await owner.locator('form:has(button:has-text("Send invitation"))').getByLabel("Role").selectOption({ label: "Branch manager" });
   await owner.locator('form:has(button:has-text("Send invitation"))').getByLabel("North", { exact: true }).check(); await owner.getByRole("button", { name: "Send invitation" }).click(); await owner.getByText(/Invitation sent/).waitFor();
   ({ page: mgr } = await inviteAndJoinExisting());
-  await mgr.goto(BASE + "/branches"); await mgr.getByRole("link", { name: "North Store" }).waitFor(); expect(await mgr.getByRole("link", { name: "South Store" }).count() === 0, "saw the other region");
+  await mgr.goto(BASE + "/branches"); await mgr.locator("main").getByRole("link", { name: "North Store", exact: true }).waitFor(); expect(await mgr.getByRole("link", { name: "South Store" }).count() === 0, "saw the other region");
   const r = await mgr.goto(BASE + "/branches/" + southId); expect(r.status() === 404, "opened a branch in another region: " + r.status());
 });
 await step("the People screen shows the scope in words", async () => { await owner.goto(BASE + "/people"); await owner.getByText("Region North").waitFor(); });
@@ -37,7 +37,7 @@ await step("goods received against an order land in stock", async () => {
   await s.goto(BASE + "/purchasing/new"); await s.getByLabel("Supplier").selectOption({ label: "BeanCo" }); await s.getByRole("button", { name: "Show items" }).click(); await s.getByLabel("Deliver to branch").selectOption({ label: "Annex" });
   await s.locator('input[name^="qty:"]').first().fill("20"); await s.getByRole("button", { name: "Submit for approval" }).click(); await s.getByRole("heading", { name: /REQ-0001/ }).waitFor();
   await s.goto(BASE + "/approvals"); await s.getByRole("button", { name: "Approve", exact: true }).click(); await s.getByText("Decision recorded: approved.").waitFor();
-  await s.goto(BASE + "/purchasing"); await s.getByRole("link", { name: "REQ-0001" }).click(); await s.getByRole("button", { name: "Place order" }).click(); await s.getByRole("heading", { name: /PO-0001/ }).waitFor();
+  await s.goto(BASE + "/purchasing"); await s.locator("main").getByRole("link", { name: "REQ-0001", exact: true }).click(); await s.getByRole("button", { name: "Place order" }).click(); await s.getByRole("heading", { name: /PO-0001/ }).waitFor();
   await s.getByLabel("Arrived now: Coffee beans (kg)").fill("20"); await s.getByRole("button", { name: "Record receipt" }).click(); await s.getByText("Goods receipt recorded.").waitFor();
   await s.goto(BASE + "/stock?branch=" + annexId); await s.getByRole("cell", { name: /^20 / }).waitFor();
 });

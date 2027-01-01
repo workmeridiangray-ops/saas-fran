@@ -47,7 +47,7 @@ await step("a closed branch can't be reopened or edited, but stays visible", asy
   expect(await owner.getByRole("button", { name: "Save changes" }).count() === 0, "edit form shown for a closed branch");
 });
 await step("the other branch is untouched", async () => {
-  await owner.goto(BASE + "/branches?status=active"); await owner.getByRole("link", { name: "Keep" }).waitFor();
+  await owner.goto(BASE + "/branches?status=active"); await owner.locator("main").getByRole("link", { name: "Keep", exact: true }).waitFor();
 });
 await step("no browser errors", async () => expect(errors.length === 0, errors.join(" | ")));
 await browser.close(); process.exit(summary() ? 1 : 0);

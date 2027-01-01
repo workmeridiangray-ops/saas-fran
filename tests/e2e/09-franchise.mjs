@@ -20,7 +20,7 @@ await step("a stranger can apply on the public page without an account", async (
 }, owner);
 await step("the owner is notified and sees the lead in the pipeline", async () => {
   await owner.goto(BASE + "/notifications"); await owner.getByText(/New franchise enquiry: Lena Lead/).waitFor();
-  await owner.goto(BASE + "/franchise"); await owner.getByRole("link", { name: /Lena Lead/ }).waitFor();
+  await owner.goto(BASE + "/franchise"); await owner.locator("main").getByRole("link", { name: /Lena Lead/ }).waitFor();
 }, owner);
 await step("a bot that fills the hidden field is ignored", async () => {
   const c = await browser.newContext(); const p = await c.newPage(); await p.goto(BASE + "/apply/" + slug);
@@ -38,7 +38,7 @@ await step("an unknown company address shows nothing", async () => {
   const c = await browser.newContext(); const p = await c.newPage(); await p.goto(BASE + "/apply/no-such-company"); await p.getByText("This page isn't available").waitFor(); await c.close();
 }, owner);
 await step("stages move one at a time; you can't jump to review", async () => {
-  await owner.goto(BASE + "/franchise"); await owner.getByRole("link", { name: /Lena Lead/ }).first().click(); await owner.waitForURL(/\/franchise\/[0-9a-f-]{36}/); appUrl = owner.url().split("?")[0];
+  await owner.goto(BASE + "/franchise"); await owner.locator("main").getByRole("link", { name: /Lena Lead/ }).first().click(); await owner.waitForURL(/\/franchise\/[0-9a-f-]{36}/); appUrl = owner.url().split("?")[0];
   expect(await owner.getByRole("button", { name: /Move to Proposal/ }).count() === 0, "could skip stages");
   for (const s of ["Qualified", "Meeting / site visit", "Proposal", "Application review"]) { await owner.getByRole("button", { name: new RegExp(`^Move to ${s.replace("/", "\\/")}`) }).click(); await owner.getByText("Stage updated.").waitFor(); }
 }, owner);
