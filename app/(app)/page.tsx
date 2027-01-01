@@ -112,7 +112,7 @@ export default async function CommandCentre({ searchParams }: { searchParams: Pr
             <ul className="space-y-1.5">
               {d.pending.map((a) => (
                 <li key={a.id}><Link href={`/approvals?open=${a.id}`} className="block rounded-md border border-line p-1.5 hover:bg-sunken">
-                  <span className="flex items-baseline justify-between gap-1"><span className="text-sm font-medium">{a.title}</span><span className="num text-sm font-semibold">{formatMinor(Number(a.amount_minor), ctx.company.currency)}</span></span>
+                  <span className="flex items-baseline justify-between gap-1"><span className="text-sm font-medium">{a.title}</span>{Number(a.amount_minor) > 0 && <span className="num text-sm font-semibold">{formatMinor(Number(a.amount_minor), ctx.company.currency)}</span>}</span>
                   <span className="text-xs text-muted">{a.branch ?? tr("Company")}</span></Link></li>
               ))}
             </ul>

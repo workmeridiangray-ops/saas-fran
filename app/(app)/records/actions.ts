@@ -48,3 +48,11 @@ export async function moveRecord(f: FormData) {
     });
   });
 }
+
+/** Sends the record to the first approver. The database works out the steps and the amount, and moves it after the last yes. */
+export async function askToMove(f: FormData) {
+  const ctx = await requireCtx(); const slug = slugOf(f); const id = uuid(f, "id"); const to = str(f, "to");
+  return run(`/records/${slug}/${id}`, `/records/${slug}/${id}`, "Sent for approval.", async () => {
+    await asUser(ctx.user.id, (db) => db.q("insert into approval_requests(company_id, kind, subject_id, title, requester_id, steps, to_status) values ($1,'record',$2,'',$3,'[]',$4)", [ctx.companyId, id, ctx.user.id, to]));
+  });
+}

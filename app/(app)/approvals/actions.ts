@@ -23,7 +23,8 @@ export async function rejectRequest(f: FormData) { return decide(f, "rejected");
 
 export async function cancelRequest(f: FormData) {
   const ctx = await requireCtx(); const id = uuid(f, "id");
-  return run(`/approvals?open=${id}`, "/approvals", "Request withdrawn.", async () => {
+  const from = str(f, "back"), back = /^\/records\/[a-z0-9-]+\/[0-9a-f-]{36}$/i.test(from) ? from : null;
+  return run(back ?? `/approvals?open=${id}`, back ?? "/approvals", "Request withdrawn.", async () => {
     const n = await asUser(ctx.user.id, async (db) => {
       const r = await db.q<{ kind: string; subject_id: string }>("update approval_requests set status = 'cancelled' where id = $1 and status = 'pending' returning kind, subject_id", [id]);
       if (r[0]?.kind === "purchase") await db.q("update requisitions set status = 'draft' where id = $1 and status = 'submitted'", [r[0].subject_id]);

@@ -11,6 +11,8 @@ import { SubmitButton } from "@/components/ui/forms";
 import { Alert, PageHeader, Panel, StateMessage, Status, type Tone } from "@/components/ui";
 import { Flash } from "@/components/ui/flash";
 import { formatMinor } from "@/lib/rules/money";
+import { isVisible, showValue, type CustomValues } from "@/lib/rules/studio";
+import { loadFields } from "@/lib/studio";
 import { fmtDateTime, titleCase } from "@/lib/format";
 
 export const generateMetadata = pageTitle("Approvals");
@@ -49,39 +51,42 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
   }
 
   const d = await asUser(ctx.user.id, async (db) => {
-    const list = await db.q<{ id: string; title: string; kind: string; status: string; amount_minor: string; branch: string | null; department: string | null; requester_id: string; requester: string | null; created_at: string; current_step: number; steps: { role_id: string; label: string }[]; subject_id: string }>(
-      `select r.id, r.title, r.kind, r.status, r.amount_minor, b.name branch, (select name from departments where id = r.department_id) department, r.requester_id, coalesce(nullif(p.display_name,''), p.email) requester, r.created_at, r.current_step, r.steps, r.subject_id
+    const list = await db.q<{ id: string; title: string; kind: string; status: string; amount_minor: string; branch: string | null; department: string | null; requester_id: string; requester: string | null; created_at: string; current_step: number; steps: { role_id: string; label: string }[]; subject_id: string; to_status: string | null }>(
+      `select r.id, r.title, r.kind, r.status, r.amount_minor, b.name branch, (select name from departments where id = r.department_id) department, r.requester_id, coalesce(nullif(p.display_name,''), p.email) requester, r.created_at, r.current_step, r.steps, r.subject_id, r.to_status
          from approval_requests r left join branches b on b.id = r.branch_id left join profiles p on p.id = r.requester_id
         where r.company_id = $1 and ($2 = 'inbox' and r.status = 'pending' or $2 = 'mine' and r.requester_id = $3 or $2 = 'decided' and r.status <> 'pending')
         order by r.created_at desc limit 100`, [ctx.companyId, tab, ctx.user.id]);
     const sel = list.find((r) => r.id === open) ?? list[0] ?? null;
-    if (!sel) return { list, sel: null, history: [], lines: [], solo: false };
+    if (!sel) return { list, sel: null, history: [], lines: [], solo: false, rec: null, defs: [] };
     const history = await db.q<{ step: number; outcome: string; reason: string | null; decided_at: string; who: string | null; behalf: string | null }>("select d.step, d.outcome, d.reason, d.decided_at, coalesce(nullif(p.display_name,''), p.email) who, (select c.name from public.company_people(d.company_id) c where c.user_id = d.on_behalf_of) behalf from approval_decisions d left join profiles p on p.id = d.decided_by where d.request_id = $1 order by d.decided_at", [sel.id]);
     const lines = sel.kind === "purchase" ? await db.q<{ name: string; qty: string; unit_price_minor: string }>("select i.name, l.qty, l.unit_price_minor from requisition_lines l join catalog_items i on i.id = l.item_id where l.requisition_id = $1", [sel.subject_id]) : [];
+    const rec = sel.kind === "record" ? await db.one<{ slug: string; record_type_id: string; number: string; title: string; status: string; custom: CustomValues }>("select * from public.approval_record($1)", [sel.id]) : null, defs = rec ? await loadFields(db, ctx.companyId, "records", rec.record_type_id) : [];
     const solo = (await db.one<{ s: boolean }>("select app.sole_member($1) s", [ctx.companyId]))!.s;   // same rule the database applies to self-approval
-    return { list, sel, history, lines, solo };
+    return { list, sel, history, lines, solo, rec, defs };
   });
-  const sel = d.sel;
+  const sel = d.sel, cost = (a: { kind: string; amount_minor: string }) => (a.kind === "record" && Number(a.amount_minor) === 0 ? null : money(Number(a.amount_minor)));
   const tabLink = (k: string, l: string) => <Link key={k} href={`/approvals?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${tab === k ? "border-brand bg-brand-soft font-medium" : "border-line bg-surface hover:bg-sunken"}`}>{l}</Link>;
   return (
     <>
       <PageHeader title={tr("Approvals")} description={tr("Review the request, evidence and impact together, then decide.")} actions={<>{ctx.has("approve", "approvals") && <Link href="/approvals/cover" className="inline-flex min-h-touch items-center px-1 text-sm font-medium text-brand">{tr("Cover while away")}</Link>}{ctx.has("configure", "approvals") && <Link href="/approvals?tab=rules" className="inline-flex min-h-touch items-center px-1 text-sm font-medium text-brand">{tr("Approval rules")}</Link>}</>} />
       <Flash ok={ok} err={err} />
       <div className="mb-2 flex flex-wrap gap-1">{tabLink("inbox", tr("Waiting"))}{tabLink("mine", tr("My requests"))}{tabLink("decided", tr("Decided"))}</div>
-      {!sel ? <StateMessage title={tab === "inbox" ? tr("Nothing is waiting for a decision") : tr("Nothing here yet")}>{tr("Requests that need approval, such as purchase requests, appear here with their evidence and history.")}</StateMessage> : (
+      {!sel ? <StateMessage title={tab === "inbox" ? tr("Nothing is waiting for a decision") : tr("Nothing here yet")}>{tr("Requests that need approval, such as purchase requests or your own records, appear here with their evidence and history.")}</StateMessage> : (
         <div className="grid gap-3 lg:grid-cols-[20rem_1fr]">
           <nav aria-label={tr("Requests")}><ul className="space-y-1">{d.list.map((a) => (
             <li key={a.id}><Link href={`/approvals?tab=${tab}&open=${a.id}`} aria-current={a.id === sel.id ? "page" : undefined} className={`block rounded-md border p-1.5 ${a.id === sel.id ? "border-brand bg-brand-soft" : "border-line bg-surface hover:bg-sunken"}`}>
-              <span className="flex items-baseline justify-between gap-1"><span className="text-sm font-medium">{a.title}</span><span className="num text-sm">{money(Number(a.amount_minor))}</span></span>
+              <span className="flex items-baseline justify-between gap-1"><span className="text-sm font-medium">{a.title}</span>{cost(a) && <span className="num text-sm">{cost(a)}</span>}</span>
               <span className="text-xs text-muted">{[a.branch ?? tr("Company"), a.department].filter(Boolean).join(", ")} · {a.requester ?? "—"} · {tr(titleCase(a.status))}</span></Link></li>))}</ul></nav>
           <article aria-labelledby="req-title" className="space-y-2">
             <Panel>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div><p className="text-xs text-muted">{tr("{0} · requested {1}", tr(titleCase(sel.kind)), fmtDateTime(sel.created_at, ctx.company.timezone))}</p><h2 id="req-title" className="text-xl font-semibold">{sel.title}</h2><p className="text-sm text-muted">{tr("{0} · by {1}", sel.branch ?? tr("Company-wide"), sel.requester ?? "—")}</p></div>
                 <Status tone={TONE[sel.status] ?? "neutral"}>{tr(titleCase(sel.status))}</Status></div>
-              <dl className="mt-2 grid gap-2 sm:grid-cols-3"><div><dt className="text-xs text-muted">{tr("Amount")}</dt><dd className="num !text-left text-lg font-semibold">{money(Number(sel.amount_minor))}</dd></div>
+              <dl className="mt-2 grid gap-2 sm:grid-cols-3">{cost(sel) && <div><dt className="text-xs text-muted">{tr("Amount")}</dt><dd className="num !text-left text-lg font-semibold">{cost(sel)}</dd></div>}
                 <div><dt className="text-xs text-muted">{tr("Route")}</dt><dd className="text-sm">{sel.steps.map((s, i) => <span key={i} className={i === sel.current_step && sel.status === "pending" ? "font-semibold" : "text-muted"}>{i > 0 && " → "}{tr(s.label)}</span>)}</dd></div>
-                {sel.kind === "purchase" && <div><dt className="text-xs text-muted">{tr("Record")}</dt><dd className="text-sm"><Link className="font-medium text-brand" href={`/purchasing/${sel.subject_id}`}>{tr("Open requisition")}</Link></dd></div>}</dl>
+                {sel.kind === "purchase" && <div><dt className="text-xs text-muted">{tr("Record")}</dt><dd className="text-sm"><Link className="font-medium text-brand" href={`/purchasing/${sel.subject_id}`}>{tr("Open requisition")}</Link></dd></div>}
+                {d.rec && <div><dt className="text-xs text-muted">{tr("Record")}</dt><dd className="text-sm">{sel.status === "pending" && <>{d.rec.status} → <span className="font-medium">{sel.to_status}</span> </>}{ctx.has("view", "records") && <Link className="font-medium text-brand" href={`/records/${d.rec.slug}/${sel.subject_id}`}>{tr("Open record")}</Link>}</dd></div>}</dl>
+              {d.rec && d.defs.length > 0 && <dl aria-label={tr("Details")} className="mt-2 grid gap-x-3 gap-y-1 border-t border-line pt-2 sm:grid-cols-2">{d.defs.filter((f) => isVisible(f, (k) => String(d.rec!.custom[k] ?? ""))).map((f) => <div key={f.key}><dt className="text-xs text-muted">{f.label}</dt><dd className="text-sm">{showValue(f, d.rec!.custom[f.key])}</dd></div>)}</dl>}
               {d.lines.length > 0 && <table className="mt-2 w-full text-sm"><caption className="sr-only">{tr("Requested items")}</caption><thead><tr><th scope="col" className="py-0.5 text-left text-xs text-muted">{tr("Item")}</th><th scope="col" className="num py-0.5 text-xs text-muted">{tr("Qty")}</th><th scope="col" className="num py-0.5 text-xs text-muted">{tr("Unit price")}</th></tr></thead>
                 <tbody>{d.lines.map((l, i) => <tr key={i} className="border-t border-line"><td className="py-0.5">{l.name}</td><td className="num">{Number(l.qty)}</td><td className="num">{money(Number(l.unit_price_minor))}</td></tr>)}</tbody></table>}
             </Panel>

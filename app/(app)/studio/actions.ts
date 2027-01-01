@@ -150,3 +150,17 @@ export async function removeAutomation(f: FormData) {
   const type = uuid(f, "type");
   return run(`/studio/types/${type}`, `/studio/types/${type}`, "Automatic action removed.", async () => { const ctx = await configure(); await asUser(ctx.user.id, (db) => db.q("delete from automations where id = $1", [uuid(f, "id")])); });
 }
+
+export async function saveSteps(f: FormData) {
+  const id = uuid(f, "id");
+  return run(`/studio/types/${id}`, `/studio/types/${id}`, "Approval steps saved.", async () => {
+    const ctx = await configure(), amount = str(f, "amount_key") || null, steps = [1, 2, 3, 4, 5].flatMap((n) => { const role = str(f, `role${n}`), from = str(f, `from${n}`); if (!role) { if (from) fail("Choose a role for each step that has an amount."); return []; }
+      if (from && !amount) fail("Choose the amount field too, or leave the amounts empty."); return [{ role_id: role, ...(from && Number(from) > 0 && { from: Number(from) }) }]; });
+    if (steps.length === 0) fail("Choose at least one approver role."); if (!/^[0-9a-f-]{36}$/i.test(steps.map((s) => s.role_id).join("").slice(0, 36))) fail("A required choice is missing.");
+    await asUser(ctx.user.id, (db) => db.q("insert into record_approvals(company_id, record_type_id, status, amount_key, steps) values ($1,$2,$3,$4,$5) on conflict (record_type_id, status) do update set amount_key = excluded.amount_key, steps = excluded.steps", [ctx.companyId, id, str(f, "status"), amount, JSON.stringify(steps)]));
+  });
+}
+export async function removeSteps(f: FormData) {
+  const id = uuid(f, "id");
+  return run(`/studio/types/${id}`, `/studio/types/${id}`, "Approval steps removed.", async () => { const ctx = await configure(); await asUser(ctx.user.id, (db) => db.q("delete from record_approvals where record_type_id = $1 and status = $2", [id, str(f, "status")])); });
+}
