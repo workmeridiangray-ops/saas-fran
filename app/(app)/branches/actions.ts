@@ -1,4 +1,5 @@
 "use server";
+import { notChangedSince } from "@/lib/stale";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
@@ -41,6 +42,7 @@ export async function updateBranch(f: FormData) {
     const name = str(f, "name"); if (name.length < 2) fail("Enter the branch name.");
     await asUser(ctx.user.id, async (db) => {
       const cf = parseCustom(await loadFields(db, ctx.companyId, "branches"), (n) => f.get(n) as string | null); if (cf.error) fail(cf.error);
+      await notChangedSince(db, "branches", id, ctx.companyId, f);
       await db.q(
       `update branches set name=$2, brand_id=$3, region_id=$4, legal_entity_id=$5, timezone=$6, address=$7, custom=$8, latitude=$9, longitude=$10 where id=$1`,
       [id, name, opt(f, "brand_id"), opt(f, "region_id"), opt(f, "legal_entity_id"), str(f, "timezone") || ctx.company.timezone, JSON.stringify({ line1: str(f, "address"), phone: str(f, "phone") }), JSON.stringify(cf.values), ...position(f)]);

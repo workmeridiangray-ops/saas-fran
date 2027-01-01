@@ -1,4 +1,5 @@
 "use server";
+import { notChangedSince } from "@/lib/stale";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
@@ -16,6 +17,7 @@ export async function saveCampaign(f: FormData) {
     if (name.length < 3) fail("Name the campaign."); if (!DATE.test(from) || !DATE.test(to)) fail("Set the start and end dates."); if (to < from) fail("The end is before the start."); if (steps.error) fail(steps.error); if (branches.length === 0) fail("Choose at least one branch.");
     const v = [name, str(f, "brief").slice(0, 8000), from, to, money(f, "budget", "Budget"), JSON.stringify(steps.steps), str(f, "brand_id") || null];
     const out = await asUser(ctx.user.id, async (db) => {
+      if (id) await notChangedSince(db, "campaigns", id, ctx.companyId, f);
       const cid = id ?? (await db.one<{ id: string }>("insert into campaigns(name, brief, starts_on, ends_on, budget_minor, steps, brand_id, company_id, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id", [...v, ctx.companyId, ctx.user.id]))!.id;
       if (id && (await db.q("update campaigns set name=$1, brief=$2, starts_on=$3, ends_on=$4, budget_minor=$5, steps=$6, brand_id=$7 where id=$8 returning id", [...v, id])).length === 0) fail("You can't change that campaign.");
       await db.q("delete from campaign_branches where campaign_id = $1 and branch_id <> all($2::uuid[])", [cid, branches]);

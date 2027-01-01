@@ -1,3 +1,4 @@
+import { Stamp } from "@/lib/stale";
 import { loadLocale, pageTitle, tr } from "@/lib/t";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
@@ -15,13 +16,13 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   await loadLocale();
   const ctx = await requireCtx(); const denied = guard(ctx, "organisation", { action: "configure", what: tr("company settings") }); if (denied) return denied;
   const { ok, err } = await searchParams;
-  const c = (await asUser(ctx.user.id, (db) => db.one<{ country: string; tolerance: string }>("select country, till_tolerance_minor::text tolerance from companies where id = $1", [ctx.companyId])))!;
+  const c = (await asUser(ctx.user.id, (db) => db.one<{ stamp: string; country: string; tolerance: string }>("select xmin::text stamp, country, till_tolerance_minor::text tolerance from companies where id = $1", [ctx.companyId])))!;
   const month = (n: number) => new Date(Date.UTC(2026, n - 1, 1)).toLocaleDateString(dateLocale(), { month: "long", timeZone: "UTC" });
   return (
     <>
       <PageHeader title={tr("Company profile")} description={tr("The basics everything else uses. Changes are recorded in the set-up history.")} actions={<ButtonLink href="/organisation">{tr("Organisation")}</ButtonLink>} />
       <Flash ok={ok} err={err} />
-      <FormCard><form action={saveProfile} className="space-y-2">
+      <FormCard><form action={saveProfile} className="space-y-2"><Stamp v={c.stamp} />
         <Field label={tr("Company name")} name="name" required maxLength={120} defaultValue={ctx.company.name} />
         <div className="grid gap-2 sm:grid-cols-2">
           <Select label={tr("How does your network operate?")} name="model" defaultValue={ctx.company.operatingModel} options={[{ value: "company_owned", label: tr("Company-owned branches") }, { value: "franchise", label: tr("Franchises") }, { value: "mixed", label: tr("Mixed: owned and franchised") }, { value: "internal", label: tr("Private internal operations") }, { value: "service_network", label: tr("Service network") }]} />

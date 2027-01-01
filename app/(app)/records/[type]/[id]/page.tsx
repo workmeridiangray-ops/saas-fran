@@ -1,3 +1,4 @@
+import { Stamp } from "@/lib/stale";
 import { loadLocale, tr } from "@/lib/t";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -23,8 +24,8 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
     const t = await loadType(db, ctx.companyId, type); if (!t) return null;
-    const r = await db.one<{ id: string; number: string; title: string; status: string; custom: CustomValues; created_at: string; updated_at: string; branch: string | null; who: string | null }>(
-      "select r.id, r.number, r.title, r.status, r.custom, r.created_at, r.updated_at, b.name branch, coalesce(p.display_name, p.email) who from records r left join branches b on b.id = r.branch_id left join profiles p on p.id = r.created_by where r.id = $1 and r.record_type_id = $2", [id, t.id]);
+    const r = await db.one<{ stamp: string; id: string; number: string; title: string; status: string; custom: CustomValues; created_at: string; updated_at: string; branch: string | null; who: string | null }>(
+      "select r.xmin::text stamp, r.id, r.number, r.title, r.status, r.custom, r.created_at, r.updated_at, b.name branch, coalesce(p.display_name, p.email) who from records r left join branches b on b.id = r.branch_id left join profiles p on p.id = r.created_by where r.id = $1 and r.record_type_id = $2", [id, t.id]);
     if (!r) return null;
     return { t, r, defs: await loadFields(db, ctx.companyId, "records", t.id),
       linked: await db.q<{ id: string; number: string; title: string; status: string; slug: string; plural: string }>("select x.id, x.number, x.title, x.status, y.slug, y.plural from records x join record_types y on y.id = x.record_type_id join custom_fields f on f.record_type_id = x.record_type_id and f.kind = 'link' and f.link_type_id = $2 where x.company_id = $3 and x.custom ->> f.key = $1 order by x.created_at desc limit 50", [id, t.id, ctx.companyId]),
@@ -43,7 +44,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
       {canEdit ? (
         <FormCard title={tr("Details")}>
           {/* keyed by the last change, so an automatic action never leaves an old value in the form to be saved back */}
-          <form key={new Date(r.updated_at).getTime()} action={updateRecord} className="space-y-2"><input type="hidden" name="type" value={t.slug} /><input type="hidden" name="id" value={r.id} />
+          <form key={new Date(r.updated_at).getTime()} action={updateRecord} className="space-y-2"><Stamp v={r.stamp} /><input type="hidden" name="type" value={t.slug} /><input type="hidden" name="id" value={r.id} />
             <Field label={tr("Title")} name="title" defaultValue={r.title} required maxLength={200} /><CustomFields defs={d.defs} values={r.custom} /><SubmitButton>{tr("Save changes")}</SubmitButton></form>
         </FormCard>
       ) : <FormCard title={tr("Details")}><dl className="grid gap-x-3 gap-y-1 sm:grid-cols-2">{d.defs.filter((f) => isVisible(f, (k) => String(r.custom[k] ?? ""))).map((f) => <div key={f.key}><dt className="text-xs text-muted">{f.label}</dt><dd className="text-sm">{showValue(f, r.custom[f.key])}</dd></div>)}</dl></FormCard>}

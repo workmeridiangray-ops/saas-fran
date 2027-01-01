@@ -92,7 +92,7 @@ declare cid uuid; me uuid := auth.uid(); who text; begin
   if (select count(*) from join_attempts where user_id = me and tried_at > now() - interval '1 hour') >= 10 then return 'wait'; end if;
   select j.company_id into cid from join_codes j join companies c on c.id = j.company_id and c.status in ('trial','active','past_due') where j.code = upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
   if cid is null then insert into join_attempts(user_id) values (me); return 'unknown'; end if;
-  if exists (select 1 from memberships where company_id = cid and user_id = me) then return 'member'; end if;
+  if exists (select 1 from memberships where company_id = cid and user_id = me and status = 'active') then return 'member'; end if;
   if (select count(*) from join_requests where company_id = cid and user_id = me and created_at > now() - interval '30 days' and status = 'declined') >= 3 then return 'declined'; end if;
   insert into join_requests(company_id, user_id, note) values (cid, me, left(trim(coalesce(p_note, '')), 500)) on conflict do nothing; if not found then return 'waiting'; end if;
   select coalesce(nullif(display_name, ''), email::text) into who from profiles where id = me;

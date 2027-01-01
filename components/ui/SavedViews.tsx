@@ -6,7 +6,7 @@ import { deleteView, saveView } from "@/app/(app)/views/actions";
 import { SubmitButton } from "@/components/ui/forms";
 
 /** Your saved filters for a table, as one-click links, plus a way to save the current one. Private to you. */
-export async function SavedViews({ ctx, page, query }: { ctx: Ctx; page: "/branches" | "/tasks" | "/tickets"; query: string }) {
+export async function SavedViews({ ctx, page, query }: { ctx: Ctx; page: "/" | "/branches" | "/tasks" | "/tickets" | "/inspections"; query: string }) {
   const views = await asUser(ctx.user.id, (db) => db.q<{ id: string; name: string; query: string }>("select id, name, query from saved_views where user_id = $1 and company_id = $2 and page = $3 order by name", [ctx.user.id, ctx.companyId, page]));
   return (
     <div className="mb-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={tr("Saved views")}>

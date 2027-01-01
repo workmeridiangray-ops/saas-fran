@@ -10,7 +10,7 @@ export async function eachOne(user: string, ids: string[], sql: string, p: unkno
   for (const id of ids) { try { const n = await asUser(user, (db) => db.q(sql, [id, ...p])); if (n.length) done++; else left.push({ id, why: refused }); } catch (e) { left.push({ id, why: e instanceof UserError ? e.message : friendly(e) }); } }
   return { done, left };
 }
-export function bulkResult(list: string, back: string, r: { done: number; left: { id: string; why: string }[] }, what: string) {
-  if (r.left.length === 0) return `${back}${back.includes("?") ? "&" : "?"}ok=${encodeURIComponent(`${r.done} ${what} changed.`)}`;
+export function bulkResult(list: string, back: string, r: { done: number; left: { id: string; why: string }[] }, one: "task" | "ticket") {
+  if (r.left.length === 0) return `${back}${back.includes("?") ? "&" : "?"}ok=${encodeURIComponent(r.done === 1 ? `1 ${one} changed.` : `${r.done} ${one}s changed.`)}`;
   const u = new URLSearchParams({ back, done: String(r.done), why: [...new Set(r.left.map((x) => x.why))].slice(0, 3).join("\n") }); for (const x of r.left) u.append("id", x.id); return `${list}/bulk?${u}`;
 }

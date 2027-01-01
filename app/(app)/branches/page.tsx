@@ -1,3 +1,5 @@
+import { inPlace, placeOf, placeOptions } from "@/lib/data/place";
+import { PlaceSelect } from "@/components/ui/PlaceSelect";
 import { loadLocale, pageTitle, tr } from "@/lib/t";
 import Link from "next/link";
 import { Search } from "lucide-react";
@@ -15,10 +17,10 @@ import { BRANCH_LABEL, type BranchStatus } from "@/lib/rules/branch-lifecycle";
 export const generateMetadata = pageTitle("Branches");
 const TONE: Record<BranchStatus, Tone> = { planned: "neutral", opening: "info", active: "ok", suspended: "warn", closing: "warn", closed: "neutral" };
 
-export default async function BranchesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; sort?: string; hide?: string | string[]; page?: string; ok?: string; err?: string }> }) {
+export default async function BranchesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; sort?: string; hide?: string | string[]; page?: string; at?: string; ok?: string; err?: string }> }) {
   await loadLocale();
   const ctx = await requireCtx(); const denied = guard(ctx, "branches", { what: tr("branches") }); if (denied) return denied;
-  const { q = "", status = "", sort = "name", hide, page, ok, err } = await searchParams, pg = pageOf(page), off = hidden(hide, ["region", "ownership", "tasks", "score"]);
+  const { q = "", status = "", sort = "name", hide, page, ok, err, ...sp } = await searchParams, at = placeOf(sp.at), pg = pageOf(page), off = hidden(hide, ["region", "ownership", "tasks", "score"]);
   const order = orderBy(sort, { name: "b.name", region: "coalesce(r.name, br.name)", ownership: "b.ownership", status: "array_position(array['planned','opening','active','suspended','closing','closed'], b.status)", tasks: "open_tasks", score: "last_score" }, "b.name");
   const rows = await asUser(ctx.user.id, (db) => db.q<{ id: string; name: string; code: string; status: BranchStatus; ownership: string; region: string | null; brand: string | null; partner: string | null; open_tasks: string; last_score: string | null }>(
     `select b.id, b.name, b.code, b.status, b.ownership, r.name region, br.name brand, p.name partner,
@@ -26,11 +28,12 @@ export default async function BranchesPage({ searchParams }: { searchParams: Pro
             (select score from inspections i where i.branch_id = b.id and i.status = 'completed' and not i.set_aside order by completed_at desc limit 1) last_score
        from branches b left join regions r on r.id = b.region_id left join brands br on br.id = b.brand_id left join franchise_partners p on p.id = b.partner_id
       where b.company_id = $1 and ($2 = '' or b.status = $2)
-        and ($3 = '' or b.name ilike '%'||$3||'%' or b.code ilike '%'||$3||'%' or coalesce(r.name,'') ilike '%'||$3||'%' or coalesce(br.name,'') ilike '%'||$3||'%' or coalesce(p.name,'') ilike '%'||$3||'%' or exists (select 1 from unnest(b.services) s where s ilike '%'||$3||'%'))
-      order by ${order}, b.id ${pg.sql}`, [ctx.companyId, status, q]));
+        and ($3 = '' or b.name ilike '%'||$3||'%' or b.code ilike '%'||$3||'%' or coalesce(r.name,'') ilike '%'||$3||'%' or coalesce(br.name,'') ilike '%'||$3||'%' or coalesce(p.name,'') ilike '%'||$3||'%' or exists (select 1 from unnest(b.services) s where s ilike '%'||$3||'%'))${inPlace("b.id", 4)}
+      order by ${order}, b.id ${pg.sql}`, [ctx.companyId, status, q, at]));
+  const places = await asUser(ctx.user.id, (db) => placeOptions(db, ctx.companyId));
   const more = trim(rows);
   const total = await asUser(ctx.user.id, async (db) => Number((await db.one<{ n: string }>("select count(*) n from branches where company_id = $1", [ctx.companyId]))!.n));
-  const keep = new URLSearchParams({ ...(q && { q }), ...(status && { status }), ...(sort !== "name" && { sort }), ...(off.length > 0 && { hide: off.join(",") }) });
+  const keep = new URLSearchParams({ ...(q && { q }), ...(status && { status }), ...(at && { at }), ...(sort !== "name" && { sort }), ...(off.length > 0 && { hide: off.join(",") }) });
   const sortHref = (v: string) => { const u = new URLSearchParams(keep); u.set("sort", v); return `/branches?${u}`; }, on = (c: string) => !off.includes(c), head = (k: string, l: string, num = false) => <SortTh k={k} sort={sort} href={sortHref} num={num} first={num ? "-" : ""}>{l}</SortTh>;
   const canAdd = ctx.has("create", "branches");
 
@@ -52,9 +55,9 @@ export default async function BranchesPage({ searchParams }: { searchParams: Pro
             <option value="">{tr("All statuses")}</option>{Object.entries(BRANCH_LABEL).map(([k, v]) => <option key={k} value={k}>{tr(v)}</option>)}
           </select>
         </div>
-        <input type="hidden" name="sort" value={sort} />{off.length > 0 && <input type="hidden" name="hide" value={off.join(",")} />}
+        <PlaceSelect groups={places} at={at} /><input type="hidden" name="sort" value={sort} />{off.length > 0 && <input type="hidden" name="hide" value={off.join(",")} />}
         <Button type="submit">{tr("Apply")}</Button>
-        {(q || status) && <Link href="/branches" className="min-h-touch content-center text-sm font-medium text-brand">{tr("Clear filters")}</Link>}
+        {(q || status || at) && <Link href="/branches" className="min-h-touch content-center text-sm font-medium text-brand">{tr("Clear filters")}</Link>}
       </form>
       {rows.length > 0 && <div className="mb-2"><Columns path="/branches" keep={keep} all={[["region", tr("Region · brand")], ["ownership", tr("Ownership")], ["tasks", tr("Open tasks")], ["score", tr("Last score")]]} off={off} /></div>}
       {rows.length === 0 ? (

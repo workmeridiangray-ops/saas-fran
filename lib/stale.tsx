@@ -10,5 +10,5 @@ export const Stamp = ({ v }: { v: string }) => <input type="hidden" name="stamp"
 export async function notChangedSince(db: Db, t: Table, id: string, company: string, f: FormData) {
   const was = str(f, "stamp"); if (!was) return;
   const now = await db.one<{ v: string }>(`select xmin::text v from ${t} where ${where(t)} for update`, args(t, id, company));
-  if (now && now.v !== was) fail("Someone else saved changes here while you had it open. What you typed is still below: check it against theirs, then save again.");
+  if (now && now.v !== was) fail("Someone else changed this while you had it open. What you typed is still in the form: save again to replace theirs, or reload the page to see it.");
 }

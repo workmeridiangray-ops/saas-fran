@@ -1,4 +1,5 @@
 "use server";
+import { notChangedSince } from "@/lib/stale";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str } from "@/lib/flash";
@@ -16,6 +17,7 @@ export async function saveProfile(f: FormData) {
     if (!zone || !(month >= 1 && month <= 12)) fail("Choose the month your financial year starts.");
     if (!till.ok || till.value < 0) return fail("Enter the allowed difference as an amount, such as 5.00.");
     await asUser(ctx.user.id, async (db) => {
+      await notChangedSince(db, "companies", ctx.companyId, ctx.companyId, f);
       const r = await db.one("update companies set name = $2, industry = $3, operating_model = $4, country = $5, timezone = $6, fiscal_year_start_month = $7, till_tolerance_minor = $8 where id = $1 returning id",
         [ctx.companyId, name, str(f, "industry"), str(f, "model"), country, zone, month, till.value]);
       if (!r) fail("You don't have permission to change company settings.");

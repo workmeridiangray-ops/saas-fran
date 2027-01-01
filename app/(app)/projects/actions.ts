@@ -1,4 +1,5 @@
 "use server";
+import { notChangedSince } from "@/lib/stale";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
@@ -29,8 +30,8 @@ export async function updateItem(f: FormData) {
   return run(`/projects/${project}`, `/projects/${project}`, "Item updated.", async () => {
     if (!["todo", "doing", "done", "blocked"].includes(status)) fail("Unknown status.");
     let cost = 0; if (str(f, "cost")) { const c = parseMinor(str(f, "cost")); if (!c.ok) fail(`Cost: ${c.error}`); else cost = c.value; }
-    await asUser(ctx.user.id, (db) => db.q("update project_items set status = $2, assignee_id = nullif($3,'')::uuid, due_on = $4, cost_minor = $5, blocker_note = nullif($6,''), evidence_note = nullif($7,'') where id = $1",
-      [id, status, str(f, "assignee_id"), date(str(f, "due")), cost, status === "blocked" ? str(f, "note") : "", str(f, "evidence")]));
+    await asUser(ctx.user.id, async (db) => { await notChangedSince(db, "project_items", id, ctx.companyId, f); await db.q("update project_items set status = $2, assignee_id = nullif($3,'')::uuid, due_on = $4, cost_minor = $5, blocker_note = nullif($6,''), evidence_note = nullif($7,'') where id = $1",
+      [id, status, str(f, "assignee_id"), date(str(f, "due")), cost, status === "blocked" ? str(f, "note") : "", str(f, "evidence")]); });
   });
 }
 export async function addItem(f: FormData) {

@@ -1,4 +1,5 @@
 "use server";
+import { notChangedSince } from "@/lib/stale";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
@@ -31,6 +32,7 @@ export async function updateRecord(f: FormData) {
     await asUser(ctx.user.id, async (db) => {
       const r = await db.one<{ record_type_id: string }>("select record_type_id from records where id = $1", [id]); if (!r) fail("You can't change that record.");
       const cf = parseCustom(await loadFields(db, ctx.companyId, "records", r!.record_type_id), (n) => f.get(n) as string | null); if (cf.error) fail(cf.error);
+      await notChangedSince(db, "records", id, ctx.companyId, f);
       const n = await db.q("update records set title = $2, custom = $3 where id = $1 returning id", [id, title, JSON.stringify(cf.values)]); if (n.length === 0) fail("You can't change that record.");
     });
   });

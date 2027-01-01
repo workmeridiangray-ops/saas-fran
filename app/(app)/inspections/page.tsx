@@ -1,3 +1,6 @@
+import { inPlace, placeOf, placeOptions } from "@/lib/data/place";
+import { PlaceSelect } from "@/components/ui/PlaceSelect";
+import { SavedViews } from "@/components/ui/SavedViews";
 import { Pages } from "@/components/ui/Pages";
 import { pageOf, trim } from "@/lib/rules/table";
 import { loadLocale, pageTitle, tr } from "@/lib/t";
@@ -10,35 +13,37 @@ import { branchOptions, memberOptions } from "@/lib/data/pickers";
 import { FormCard, Field, Select } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
-import { ButtonLink, PageHeader, StateMessage, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
+import { Button, ButtonLink, PageHeader, StateMessage, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
 import { fmtDate, titleCase, todayIn } from "@/lib/format";
 
 export const generateMetadata = pageTitle("Inspections");
 const SEV: Record<string, Tone> = { minor: "neutral", major: "warn", critical: "danger" };
 const FST: Record<string, Tone> = { open: "danger", fixed_pending_verification: "warn", verified: "ok", reopened: "danger" };
 
-export default async function Inspections({ searchParams }: { searchParams: Promise<{ tab?: string; page?: string; ok?: string; err?: string }> }) {
+export default async function Inspections({ searchParams }: { searchParams: Promise<{ tab?: string; page?: string; at?: string; ok?: string; err?: string }> }) {
   await loadLocale();
   const ctx = await requireCtx(); const denied = guard(ctx, "inspections", { module: "inspections", what: tr("inspections") }); if (denied) return denied;
-  const { tab = "inspections", page, ok, err } = await searchParams, pg = pageOf(page);
+  const { tab = "inspections", page, ok, err, ...sp } = await searchParams, pg = pageOf(page), at = placeOf(sp.at), keep = new URLSearchParams({ ...(tab !== "inspections" && { tab }), ...(at && { at }) });
   const EVERY: Record<string, string> = { week: tr("Every week"), month: tr("Every month"), quarter: tr("Every 3 months"), half: tr("Every 6 months"), year: tr("Every year") }, canPlan = ctx.has("create", "inspections"), canEdit = ctx.has("edit", "inspections");
   const d = await asUser(ctx.user.id, async (db) => ({
+    places: await placeOptions(db, ctx.companyId),
     build: tab === "templates" && (await db.one<{ may: boolean }>("select app.has_perm($1, 'inspections', 'edit') and app.has_perm($1, 'inspections', 'create') may", [ctx.companyId]))!.may,
     repeats: tab === "repeating" ? await db.q<{ id: string; branch: string; template: string; inspector: string | null; every: string; next_on: string; notice_days: number; active: boolean }>("select s.id, b.name branch, t.name template, p.name inspector, s.every, s.next_on::text, s.notice_days, s.active from inspection_schedules s join branches b on b.id = s.branch_id join inspection_templates t on t.id = s.template_id left join public.company_people($1) p on p.user_id = s.inspector_id where s.company_id = $1 order by s.active desc, s.next_on, b.name limit 500", [ctx.companyId]) : [],
     pick: tab === "repeating" && canPlan ? { branches: await branchOptions(db, ctx.companyId), people: await memberOptions(db, ctx.companyId), forms: await db.q<{ id: string; name: string }>("select id, name from inspection_templates where company_id = $1 and status = 'active' order by name", [ctx.companyId]) } : null,
-    ins: tab === "inspections" ? await db.q<{ id: string; branch: string; template: string; scheduled_for: string; status: string; score: string | null; critical_failed: boolean; set_aside: boolean; inspector: string | null }>(`select i.id, b.name branch, t.name template, i.scheduled_for, i.status, i.score, i.critical_failed, i.set_aside, coalesce(nullif(p.display_name,''), p.email) inspector from inspections i join branches b on b.id = i.branch_id join inspection_templates t on t.id = i.template_id left join profiles p on p.id = i.inspector_id where i.company_id = $1 order by (i.status = 'scheduled') desc, i.scheduled_for desc, i.id ${pg.sql}`, [ctx.companyId]) : [],
+    ins: tab === "inspections" ? await db.q<{ id: string; branch: string; template: string; scheduled_for: string; status: string; score: string | null; critical_failed: boolean; set_aside: boolean; inspector: string | null }>(`select i.id, b.name branch, t.name template, i.scheduled_for, i.status, i.score, i.critical_failed, i.set_aside, coalesce(nullif(p.display_name,''), p.email) inspector from inspections i join branches b on b.id = i.branch_id join inspection_templates t on t.id = i.template_id left join profiles p on p.id = i.inspector_id where i.company_id = $1${inPlace("i.branch_id", 2)} order by (i.status = 'scheduled') desc, i.scheduled_for desc, i.id ${pg.sql}`, [ctx.companyId, at]) : [],
     templates: tab === "templates" ? await db.q<{ id: string; name: string; items: unknown[] }>("select id, name, items from inspection_templates where company_id = $1 and status = 'active' order by name", [ctx.companyId]) : [],
-    findings: tab === "findings" ? await db.q<{ id: string; text: string; severity: string; status: string; branch: string; created_at: string }>(`select f.id, f.text, f.severity, f.status, b.name branch, f.created_at from findings f join branches b on b.id = f.branch_id where f.company_id = $1 order by (f.status = 'verified'), f.created_at desc, f.id ${pg.sql}`, [ctx.companyId]) : [],
-    actions: tab === "actions" ? await db.q<{ id: string; finding_id: string; description: string; status: string; due_at: string; assignee: string | null; branch: string; mine: boolean }>(`select a.id, a.finding_id, a.description, a.status, a.due_at, b.name branch, coalesce(nullif(p.display_name,''), p.email) assignee, a.assignee_id = $2 mine from corrective_actions a join branches b on b.id = a.branch_id left join profiles p on p.id = a.assignee_id where a.company_id = $1 order by (a.status = 'verified'), a.due_at, a.id ${pg.sql}`, [ctx.companyId, ctx.user.id]) : [],
+    findings: tab === "findings" ? await db.q<{ id: string; text: string; severity: string; status: string; branch: string; created_at: string }>(`select f.id, f.text, f.severity, f.status, b.name branch, f.created_at from findings f join branches b on b.id = f.branch_id where f.company_id = $1${inPlace("f.branch_id", 2)} order by (f.status = 'verified'), f.created_at desc, f.id ${pg.sql}`, [ctx.companyId, at]) : [],
+    actions: tab === "actions" ? await db.q<{ id: string; finding_id: string; description: string; status: string; due_at: string; assignee: string | null; branch: string; mine: boolean }>(`select a.id, a.finding_id, a.description, a.status, a.due_at, b.name branch, coalesce(nullif(p.display_name,''), p.email) assignee, a.assignee_id = $2 mine from corrective_actions a join branches b on b.id = a.branch_id left join profiles p on p.id = a.assignee_id where a.company_id = $1${inPlace("a.branch_id", 3)} order by (a.status = 'verified'), a.due_at, a.id ${pg.sql}`, [ctx.companyId, ctx.user.id, at]) : [],
   }));
   const more = trim(d.ins, d.findings, d.actions);
-  const tabLink = (k: string, l: string) => <Link key={k} href={`/inspections?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${tab === k ? "border-brand bg-brand-soft font-medium" : "border-line bg-surface hover:bg-sunken"}`}>{l}</Link>;
+  const tabLink = (k: string, l: string) => <Link key={k} href={`/inspections?${new URLSearchParams({ tab: k, ...(at && { at }) })}`} aria-current={tab === k ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${tab === k ? "border-brand bg-brand-soft font-medium" : "border-line bg-surface hover:bg-sunken"}`}>{l}</Link>;
   return (
     <>
       <PageHeader title={tr("Inspections")} description={tr("Scheduled audits with weighted scoring, findings and verified corrections.")}
         actions={<>{/* a full page load, so the offline page and its service worker start on their own */}<a href="/offline" className="inline-flex min-h-touch items-center rounded-md border border-line-strong bg-surface px-3 text-sm font-medium hover:bg-sunken">{tr("Work offline")}</a>{ctx.has("create", "inspections") && <ButtonLink href="/inspections/new" variant="primary">{tr("Schedule inspection")}</ButtonLink>}</>} />
       <Flash ok={ok} err={err} />
       <div className="mb-2 flex flex-wrap gap-1">{tabLink("inspections", tr("Inspections"))}{tabLink("findings", tr("Findings"))}{tabLink("actions", tr("Corrective actions"))}{tabLink("repeating", tr("Repeating"))}{tabLink("templates", tr("Templates"))}</div>
+      {["inspections", "findings", "actions"].includes(tab) && <><SavedViews ctx={ctx} page="/inspections" query={keep.toString()} />{d.places.length > 0 && <form role="search" aria-label={tr("Filter inspections")} className="mb-2 flex flex-wrap items-end gap-1.5"><input type="hidden" name="tab" value={tab} /><PlaceSelect groups={d.places} at={at} /><Button type="submit">{tr("Apply")}</Button></form>}</>}
       {tab === "inspections" && (d.ins.length === 0 ? <StateMessage title={tr("No inspections yet")} actions={ctx.has("create", "inspections") ? <ButtonLink href="/inspections/new" variant="primary">{tr("Schedule one")}</ButtonLink> : undefined}>{tr("A starter template, “General branch inspection”, is ready to use. Schedule it for a branch and assign an inspector.")}</StateMessage> : (
         <TableWrap label={tr("Inspections")}><thead><tr><Th>{tr("Branch")}</Th><Th>{tr("Template")}</Th><Th>{tr("Date")}</Th><Th>{tr("Inspector")}</Th><Th num>{tr("Score")}</Th><Th>{tr("Status")}</Th></tr></thead>
           <tbody>{d.ins.map((i) => <tr key={i.id}><Td><Link className="font-medium text-brand" href={`/inspections/${i.id}`}>{i.branch}</Link></Td><Td>{i.template}</Td><Td>{fmtDate(i.scheduled_for)}</Td><Td>{i.inspector ?? "—"}</Td>
@@ -61,7 +66,7 @@ export default async function Inspections({ searchParams }: { searchParams: Prom
             <Field label={tr("Plan it this many days ahead")} name="notice_days" type="number" min={0} max={60} required defaultValue="7" /></div>
           <fieldset><legend className="mb-0.5 text-sm font-medium">{tr("Branches")}</legend><div className="grid sm:grid-cols-2">{d.pick.branches.map((b) => <label key={b.id} className="flex min-h-touch items-center gap-1 text-sm"><input type="checkbox" name="branch_ids" value={b.id} />{b.name}</label>)}</div></fieldset>
           <SubmitButton>{tr("Save repeating inspection")}</SubmitButton></form></FormCard>}</div>}
-      {["inspections", "findings", "actions"].includes(tab) && <Pages path="/inspections" keep={{ tab }} n={pg.n} shown={d.ins.length + d.findings.length + d.actions.length} more={more} />}
+      {["inspections", "findings", "actions"].includes(tab) && <Pages path="/inspections" keep={keep} n={pg.n} shown={d.ins.length + d.findings.length + d.actions.length} more={more} />}
     </>
   );
 }

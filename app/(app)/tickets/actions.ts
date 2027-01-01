@@ -1,4 +1,5 @@
 "use server";
+import { notChangedSince } from "@/lib/stale";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { redirect } from "next/navigation";
@@ -27,7 +28,7 @@ export async function updateTicket(f: FormData) {
   return run(`/tickets/${id}`, `/tickets/${id}`, "Ticket updated.", async () => {
     if (!["open", "in_progress", "resolved", "closed"].includes(to)) fail("Unknown status.");
     if ((to === "resolved" || to === "closed") && resolution.length < 3) fail("Say how it was resolved.");
-    const n = await asUser(ctx.user.id, (db) => db.q("update tickets set status = $2, resolution = coalesce(nullif($3,''), resolution), resolved_at = case when $2 in ('resolved','closed') then now() else null end, assignee_id = coalesce(nullif($4,'')::uuid, assignee_id) where id = $1 returning id", [id, to, resolution, assignee]));
+    const n = await asUser(ctx.user.id, async (db) => { await notChangedSince(db, "tickets", id, ctx.companyId, f); return db.q("update tickets set status = $2, resolution = coalesce(nullif($3,''), resolution), resolved_at = case when $2 in ('resolved','closed') then now() else null end, assignee_id = coalesce(nullif($4,'')::uuid, assignee_id) where id = $1 returning id", [id, to, resolution, assignee]); });
     if (n.length === 0) fail("You can't update that ticket.");
   });
 }
@@ -72,7 +73,7 @@ export async function changeTickets(f: FormData) {
     const r = await eachOne(ctx.user.id, ids, `update tickets set status = coalesce(nullif($2, ''), status), assignee_id = case $3 when '' then assignee_id when 'none' then null else $3::uuid end, priority = coalesce(nullif($4, ''), priority),
       resolution = case when $2 in ('resolved','closed') then $5 else resolution end, resolved_at = case when $2 in ('resolved','closed') then now() when $2 in ('open','in_progress') then null else resolved_at end where id = $1 returning id`, [status, who, priority, resolution], "You can't change that one.");
     if (who && who !== "none" && who !== ctx.user.id && r.done > 0) await asUser(ctx.user.id, (db) => db.q("insert into notifications(company_id, user_id, title, body, href) values ($1,$2,$3,'','/tickets')", [ctx.companyId, who, r.done === 1 ? "A ticket was given to you" : `${r.done} tickets were given to you`]));
-    to = bulkResult("/tickets", back, r, "tickets");
+    to = bulkResult("/tickets", back, r, "ticket");
   });
   redirect(to);
 }

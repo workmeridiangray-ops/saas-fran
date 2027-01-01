@@ -1,3 +1,4 @@
+import { Stamp } from "@/lib/stale";
 import { loadLocale, tr } from "@/lib/t";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -22,8 +23,8 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   const { id } = await params; const { ok, err } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
-    const t = await db.one<{ id: string; number: string; title: string; body: string; kind: string; category: string; status: string; priority: string; resolution: string | null; created_at: string; branch: string | null; assignee: string | null; creator: string | null }>(
-      "select t.*, b.name branch, coalesce(nullif(pa.display_name,''), pa.email) assignee, coalesce(nullif(pc.display_name,''), pc.email) creator from tickets t left join branches b on b.id = t.branch_id left join profiles pa on pa.id = t.assignee_id left join profiles pc on pc.id = t.created_by where t.id = $1", [id]);
+    const t = await db.one<{ stamp: string; id: string; number: string; title: string; body: string; kind: string; category: string; status: string; priority: string; resolution: string | null; created_at: string; branch: string | null; assignee: string | null; creator: string | null }>(
+      "select t.xmin::text stamp, t.*, b.name branch, coalesce(nullif(pa.display_name,''), pa.email) assignee, coalesce(nullif(pc.display_name,''), pc.email) creator from tickets t left join branches b on b.id = t.branch_id left join profiles pa on pa.id = t.assignee_id left join profiles pc on pc.id = t.created_by where t.id = $1", [id]);
     return t ? { t, major: !!(await db.one("select 1 from major_incidents where ticket_id = $1", [id])), branches: await branchOptions(db, ctx.companyId), people: await memberOptions(db, ctx.companyId), comments: await db.q<{ body: string; created_at: string; author: string }>("select c.body, c.created_at, coalesce(nullif(p.display_name,''), p.email) author from ticket_comments c join profiles p on p.id = c.author_id where c.ticket_id = $1 order by c.created_at", [id]) } : null;
   });
   if (!d) notFound(); const { t } = d; const closed = t.status === "closed";
@@ -41,7 +42,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
           <Panel title={tr("Conversation")}>{d.comments.length === 0 ? <p className="text-sm text-muted">{tr("No comments yet.")}</p> : <ul className="space-y-1.5">{d.comments.map((c, i) => <li key={i} className="text-sm"><strong className="font-medium">{c.author}</strong> <span className="text-xs text-muted">{fmtDateTime(c.created_at, ctx.company.timezone)}</span><br />{c.body}</li>)}</ul>}
             {!closed && <form action={commentTicket} className="mt-2 space-y-1"><input type="hidden" name="id" value={id} /><TextArea label={tr("Add a comment")} name="body" rows={2} /><SubmitButton variant="secondary" pending={tr("Posting…")}>{tr("Post comment")}</SubmitButton></form>}</Panel>
         </div>
-        {ctx.has("edit", "tickets") && !closed && <div className="space-y-2"><Panel title={tr("Update")}><form action={updateTicket} className="space-y-2"><input type="hidden" name="id" value={id} />
+        {ctx.has("edit", "tickets") && !closed && <div className="space-y-2"><Panel title={tr("Update")}><form action={updateTicket} className="space-y-2"><input type="hidden" name="id" value={id} /><Stamp v={d.t.stamp} />
           <Select label={tr("Status")} name="to" defaultValue={t.status} options={["open", "in_progress", "resolved", "closed"].map((s) => ({ value: s, label: tr(titleCase(s)) }))} />
           <Select label={tr("Assign to")} name="assignee_id" placeholder={tr("Keep as is")} options={d.people.map((p) => ({ value: p.user_id, label: p.name }))} />
           <Field label={tr("Resolution (required to resolve or close)")} name="resolution" /><SubmitButton pending={tr("Saving…")}>{tr("Save")}</SubmitButton></form></Panel>

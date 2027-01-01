@@ -1,3 +1,4 @@
+import { Stamp } from "@/lib/stale";
 import { loadLocale, tr, trMessage } from "@/lib/t";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,7 +17,7 @@ import { CATEGORY_LABEL, type Category } from "@/lib/templates/opening";
 import { formatMinor } from "@/lib/rules/money";
 import { fmtDate, todayIn } from "@/lib/format";
 
-interface Row { id: string; category: Category; title: string; required: boolean; requires_evidence: boolean; assignee_id: string | null; due_on: string | null; status: ProjectItem["status"]; blocker_note: string | null; evidence_note: string | null; cost_minor: string }
+interface Row { stamp: string; id: string; category: Category; title: string; required: boolean; requires_evidence: boolean; assignee_id: string | null; due_on: string | null; status: ProjectItem["status"]; blocker_note: string | null; evidence_note: string | null; cost_minor: string }
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   await loadLocale();
@@ -25,7 +26,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await asUser(ctx.user.id, async (db) => {
     const p = await db.one<{ id: string; name: string; status: string; target_launch: string | null; budget_minor: string; branch: string | null; launched_at: string | null; post_launch_review: string | null }>("select p.id, p.name, p.status, p.target_launch, p.budget_minor, b.name branch, p.launched_at, p.post_launch_review from projects p left join branches b on b.id = p.branch_id where p.id = $1", [id]);
-    return p ? { p, items: await db.q<Row>("select id, category, title, required, requires_evidence, assignee_id, due_on::text, status, blocker_note, evidence_note, cost_minor::text from project_items where project_id = $1 order by category, created_at", [id]), people: await memberOptions(db, ctx.companyId) } : null;
+    return p ? { p, items: await db.q<Row>("select xmin::text stamp, id, category, title, required, requires_evidence, assignee_id, due_on::text, status, blocker_note, evidence_note, cost_minor::text from project_items where project_id = $1 order by category, created_at", [id]), people: await memberOptions(db, ctx.companyId) } : null;
   });
   if (!d) notFound(); const { p } = d; const open = p.status === "planning" || p.status === "in_progress";
   const r = readiness(d.items.map((i) => ({ id: i.id, category: i.category, title: i.title, required: i.required, status: i.status, costMinor: Number(i.cost_minor), dueOn: i.due_on })), todayIn(ctx.company.timezone));
@@ -49,7 +50,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
               <li key={i.id} className="py-1.5">
                 <details><summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-2"><span className="text-sm"><span className="font-medium">{i.title}</span>{!i.required && <span className="ml-1 text-xs text-muted">{tr("optional")}</span>}{i.requires_evidence && <span className="ml-1 text-xs text-muted">{tr("needs evidence")}</span>}</span>
                   <Status tone={i.status === "done" ? "ok" : i.status === "blocked" ? "danger" : i.status === "doing" ? "info" : "neutral"}>{{ todo: tr("To do"), doing: tr("In progress"), done: tr("Done"), blocked: tr("Blocked") }[i.status]}</Status></summary>
-                  {open ? <form action={updateItem} className="mt-1.5 grid gap-1.5 sm:grid-cols-2"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="project_id" value={id} />
+                  {open ? <form action={updateItem} className="mt-1.5 grid gap-1.5 sm:grid-cols-2"><input type="hidden" name="id" value={i.id} /><input type="hidden" name="project_id" value={id} /><Stamp v={i.stamp} />
                     <Select label={tr("Status")} name="status" defaultValue={i.status} options={[{ value: "todo", label: tr("To do") }, { value: "doing", label: tr("In progress") }, { value: "done", label: tr("Done") }, { value: "blocked", label: tr("Blocked") }]} />
                     <Select label={tr("Owner")} name="assignee_id" defaultValue={i.assignee_id ?? ""} placeholder={tr("Unassigned")} options={people} />
                     <Field label={tr("Due")} name="due" type="date" defaultValue={i.due_on ?? ""} /><Field label={tr("Cost ({0})", ctx.company.currency)} name="cost" inputMode="decimal" defaultValue={Number(i.cost_minor) ? String(Number(i.cost_minor) / 100) : ""} />

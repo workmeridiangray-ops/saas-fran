@@ -1,26 +1,27 @@
 "use server";
+import { notChangedSince } from "@/lib/stale";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { todayIn } from "@/lib/format";
 import { fail, run, str, uuid } from "@/lib/flash";
 
 const day = (f: FormData, k: string) => { const v = str(f, k); if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) fail("That date isn't valid."); return v || null; };
-const save = async (f: FormData, message: string, sql: string, values: (f: FormData) => unknown[]) => {
+const save = async (f: FormData, table: "staff_profiles" | "staff_contacts" | "staff_private", message: string, sql: string, values: (f: FormData) => unknown[]) => {
   const ctx = await requireCtx(); const user = uuid(f, "user_id"), at = `/staff/${user}`;
-  return run(at, at, message, async () => { if (!(await asUser(ctx.user.id, (db) => db.q(`${sql} where company_id = $1 and user_id = $2 returning id`, [ctx.companyId, user, ...values(f)]))).length) fail("You can't change this person's record."); });
+  return run(at, at, message, async () => { if (!(await asUser(ctx.user.id, async (db) => { await notChangedSince(db, table, user, ctx.companyId, f); return db.q(`update ${table} set ${sql} where company_id = $1 and user_id = $2 returning id`, [ctx.companyId, user, ...values(f)]); })).length) fail("You can't change this person's record."); });
 };
 export async function saveJob(f: FormData) {
-  return save(f, "Job details saved.", "update staff_profiles set job_title = $3, employment = $4, started_on = $5, ends_on = $6", (x) => {
+  return save(f, "staff_profiles", "Job details saved.", "job_title = $3, employment = $4, started_on = $5, ends_on = $6", (x) => {
     const from = day(x, "started_on"), to = day(x, "ends_on"); if (from && to && to < from) fail("The last day can't be before the first.");
     return [str(x, "job_title").slice(0, 120), ["full_time", "part_time", "temporary", "contractor"].includes(str(x, "employment")) ? str(x, "employment") : "full_time", from, to]; });
 }
 export async function saveContact(f: FormData) {
-  return save(f, "Contact details saved.", "update staff_contacts set phone = $3, emergency_name = $4, emergency_phone = $5, emergency_relation = $6", (x) => {
+  return save(f, "staff_contacts", "Contact details saved.", "phone = $3, emergency_name = $4, emergency_phone = $5, emergency_relation = $6", (x) => {
     for (const k of ["phone", "emergency_phone"]) if (str(x, k) && !/^[+()\d\s./-]{5,30}$/.test(str(x, k))) fail("Enter a phone number using digits, spaces and + only.");
     return ["phone", "emergency_name", "emergency_phone", "emergency_relation"].map((k) => str(x, k).slice(0, 120)); });
 }
 export async function savePrivate(f: FormData) {
-  return save(f, "Private details saved.", "update staff_private set address = $3, born_on = $4", (x) => [str(x, "address").slice(0, 500), day(x, "born_on")]);
+  return save(f, "staff_private", "Private details saved.", "address = $3, born_on = $4", (x) => [str(x, "address").slice(0, 500), day(x, "born_on")]);
 }
 async function start(f: FormData, kind: "joining" | "leaving", message: string) {
   const ctx = await requireCtx(); const user = uuid(f, "user_id"), at = `/staff/${user}`;

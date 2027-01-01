@@ -72,7 +72,7 @@ export async function changeTasks(f: FormData) {
     const r = await eachOne(ctx.user.id, ids, `update tasks t set status = coalesce(nullif($2, ''), t.status), assignee_id = case $3 when '' then t.assignee_id when 'none' then null else $3::uuid end, priority = coalesce(nullif($4, ''), t.priority),
       due_at = case when $5 = '' then t.due_at else $5::timestamp at time zone coalesce((select timezone from branches where id = t.branch_id), $6) end where t.id = $1 returning t.id`, [status, who, priority, due, ctx.company.timezone], "You can't change that one.");
     if (who && who !== "none" && who !== ctx.user.id && r.done > 0) await asUser(ctx.user.id, (db) => db.q("insert into notifications(company_id, user_id, title, body, href) values ($1,$2,$3,'','/tasks?filter=mine')", [ctx.companyId, who, r.done === 1 ? "A task was given to you" : `${r.done} tasks were given to you`]));
-    to = bulkResult("/tasks", back, r, "tasks");
+    to = bulkResult("/tasks", back, r, "task");
   });
   redirect(to);
 }
