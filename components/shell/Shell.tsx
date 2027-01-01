@@ -2,17 +2,19 @@ import { tr } from "@/lib/t";
 import Link from "next/link";
 import {
   Bell, BookOpen, Box, CheckSquare, ChartColumn, ClipboardCheck, Coins, CreditCard, GraduationCap, ListChecks, ListTodo, LayoutDashboard,
-  LifeBuoy, Menu, Network, Search, ShieldCheck, ShoppingCart, Store, Users, Wrench, ChevronsUpDown, LogOut, UserCog, Rocket, Handshake, Plug, CalendarDays, SlidersHorizontal, Megaphone, Factory, Clock, type LucideIcon,
+  LifeBuoy, Menu, Network, Search, ShieldCheck, ShoppingCart, Store, Users, Wrench, ChevronsUpDown, LogOut, UserCog, Rocket, Handshake, Plug, CalendarDays, SlidersHorizontal, Megaphone, MessageSquareText, Factory, Clock, type LucideIcon,
 } from "lucide-react";
 import { NAV } from "@/lib/nav";
 import type { Ctx } from "@/lib/ctx";
 import { signOut } from "@/app/(auth)/actions";
 import { Density } from "@/components/ui/Density";
+import { FavouriteLinks, FavouriteStar } from "@/components/shell/Favourites";
+import { isAcceptableBrand, softBrand } from "@/lib/design/contrast";
 import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 
 const ICONS: Record<string, LucideIcon> = {
   layout: LayoutDashboard, check: CheckSquare, list: ListTodo, ticks: ListChecks, clipboard: ClipboardCheck, book: BookOpen, life: LifeBuoy,
-  store: Store, tree: Network, wrench: Wrench, users: Users, cap: GraduationCap, cart: ShoppingCart, coins: Coins, chart: ChartColumn, card: CreditCard, shield: ShieldCheck, box: Box, rocket: Rocket, handshake: Handshake, plug: Plug, calendar: CalendarDays, sliders: SlidersHorizontal, megaphone: Megaphone, factory: Factory, clock: Clock,
+  store: Store, tree: Network, wrench: Wrench, users: Users, cap: GraduationCap, cart: ShoppingCart, coins: Coins, chart: ChartColumn, card: CreditCard, shield: ShieldCheck, box: Box, rocket: Rocket, handshake: Handshake, plug: Plug, calendar: CalendarDays, sliders: SlidersHorizontal, megaphone: Megaphone, message: MessageSquareText, factory: Factory, clock: Clock,
 };
 
 function NavList({ ctx }: { ctx: Ctx }) {
@@ -61,18 +63,23 @@ const STATUS_BANNER: Record<string, { tone: string; text: string }> = {
 
 export async function Shell({ ctx, children }: { ctx: Ctx; children: React.ReactNode }) {
  
+  const colour = ctx.branding.colour && isAcceptableBrand(ctx.branding.colour) ? ctx.branding.colour : null;
+  // eslint-disable-next-line @next/next/no-img-element
+  const logo = ctx.branding.logo ? <img src={`/api/logo/${ctx.companyId}?v=${ctx.branding.logo}`} alt="" className="h-4 w-auto max-w-[8rem] shrink-0 object-contain" /> : null;
   const banner = STATUS_BANNER[ctx.company.status];
   const scope = ctx.membership.scope;
   const scoped = [scope.branchIds, scope.regionIds, scope.brandIds].some((a) => a && a.length > 0);
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen" style={colour ? ({ "--brand": colour, "--brand-soft": softBrand(colour) } as React.CSSProperties) : undefined}>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:p-2">{tr("Skip to content")}</a>
       <aside aria-label={tr("Primary")} className="hidden w-[15rem] shrink-0 border-r border-line bg-surface lg:block">
         <div className="sticky top-0 flex h-screen flex-col overflow-y-auto p-2">
+          {logo && <div className="mb-1.5 px-0.5">{logo}</div>}
           <Link href="/workspaces" className="mb-3 flex min-h-touch items-center justify-between gap-1 rounded-md border border-line bg-canvas px-2 hover:bg-sunken" title={tr("Switch workspace")}>
             <span className="min-w-0"><span className="block text-xs text-muted">{tr("Workspace")}</span><span className="block truncate text-sm font-semibold">{ctx.company.name}</span></span>
             <span className="sr-only">{tr(", switch workspace")}</span><ChevronsUpDown aria-hidden size={16} className="shrink-0 text-muted" />
           </Link>
+          {!ctx.externalKind && <FavouriteLinks items={ctx.favourites} />}
           <NavList ctx={ctx} />
           <div className="mt-auto space-y-0.5 border-t border-line pt-2">
             {ctx.isPlatformStaff && <Link href="/platform" className="flex min-h-touch items-center gap-1.5 rounded-md px-1.5 text-sm font-medium text-brand hover:bg-sunken"><UserCog aria-hidden size={16} />{tr("Platform admin")}</Link>}
@@ -89,6 +96,7 @@ export async function Shell({ ctx, children }: { ctx: Ctx; children: React.React
             <summary aria-label={tr("Open menu")} className="flex min-h-touch min-w-touch cursor-pointer list-none items-center justify-center rounded-md hover:bg-sunken"><Menu aria-hidden size={20} /></summary>
             <div className="absolute left-0 top-full z-20 max-h-[80vh] w-[16rem] overflow-y-auto rounded-lg border border-line bg-surface p-2 shadow-overlay">
               <p className="mb-1 truncate px-1 text-sm font-semibold">{ctx.company.name}</p>
+              {!ctx.externalKind && <FavouriteLinks items={ctx.favourites} />}
               <NavList ctx={ctx} />
               <div className="mt-2 border-t border-line pt-1">
                 <Link href="/workspaces" className="flex min-h-touch items-center rounded-md px-1.5 text-sm hover:bg-sunken">{tr("Switch workspace")}</Link>
@@ -104,6 +112,7 @@ export async function Shell({ ctx, children }: { ctx: Ctx; children: React.React
             <input id="global-search" name="q" placeholder={tr("Search branches, tasks, tickets, documents")} className="min-h-touch w-full rounded-md border border-line bg-canvas pl-4 pr-1.5 text-sm placeholder:text-muted" />
           </form>
           <div className="ml-auto flex items-center gap-1.5">
+            {!ctx.externalKind && <FavouriteStar items={ctx.favourites} />}
             <Density />
             <span title={tr("What you can see is limited to this scope")} className="hidden rounded-full border border-line bg-canvas px-1.5 py-0.5 text-xs text-muted md:inline">
               {tr("Scope: {0}", scoped ? tr("limited to your assignment") : tr("whole company"))}

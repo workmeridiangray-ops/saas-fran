@@ -6,7 +6,7 @@ import { addOrgItem, setPartnerStage, toggleOrgItem } from "./actions";
 import { Field } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
-import { PageHeader, Panel, Status } from "@/components/ui";
+import { ButtonLink, PageHeader, Panel, Status } from "@/components/ui";
 
 export const generateMetadata = pageTitle("Organisation");
 const SECTIONS = [
@@ -34,7 +34,7 @@ export default async function Organisation({ searchParams }: { searchParams: Pro
   const canAdd = ctx.has("create", "organisation");
   return (
     <>
-      <PageHeader title={tr("Organisation")} description={tr("Everything here is optional. A company with three branches doesn't need regions, brands or partners.")} />
+      <PageHeader title={tr("Organisation")} description={tr("Everything here is optional. A company with three branches doesn't need regions, brands or partners.")} actions={ctx.has("configure", "organisation") ? <ButtonLink href="/organisation/branding">{tr("Logo and colour")}</ButtonLink> : undefined} />
       <Flash ok={ok} err={err} />
       <div className="grid gap-3 lg:grid-cols-2">
         {SECTIONS.map((s) => {

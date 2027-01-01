@@ -11,6 +11,8 @@ export const NAV: NavGroup[] = [
     { label: "Approvals", href: "/approvals", resource: "approvals", icon: "check" },
     { label: "Tasks", href: "/tasks", resource: "tasks", module: "tasks", icon: "list", term: "task" },
     { label: "Checklists", href: "/checklists", resource: "tasks", module: "tasks", icon: "ticks" },
+    { label: "Calendar", href: "/calendar", resource: "tasks", icon: "calendar" },
+    { label: "Handover", href: "/handover", resource: "tasks", module: "tasks", icon: "message" },
     { label: "Inspections", href: "/inspections", resource: "inspections", module: "inspections", icon: "clipboard" },
     { label: "Knowledge", href: "/knowledge", resource: "documents", module: "documents", icon: "book" },
     { label: "Tickets", href: "/tickets", resource: "tickets", module: "tickets", icon: "life", term: "ticket" },

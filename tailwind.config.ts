@@ -16,8 +16,8 @@ const config: Config = {
       "line-strong": color.lineStrong,
       ink: color.ink,
       muted: color.muted,
-      brand: color.brand,
-      "brand-soft": color.brandSoft,
+      brand: `var(--brand, ${color.brand})`,   // a company can set its own (organisation → branding)
+      "brand-soft": `var(--brand-soft, ${color.brandSoft})`,
       ok: color.status.ok.fg,
       "ok-bg": color.status.ok.bg,
       warn: color.status.warn.fg,

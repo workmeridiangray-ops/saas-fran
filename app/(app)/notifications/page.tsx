@@ -34,7 +34,7 @@ export default async function Notifications() {
         <ul className="max-w-prose divide-y divide-line rounded-lg border border-line bg-surface">{rows.map((n) => (
           <li key={n.id}><form action={open}><input type="hidden" name="id" value={n.id} /><button className="flex min-h-touch w-full items-start gap-1.5 p-2 text-left hover:bg-sunken">
             <span aria-hidden className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-brand"}`} /><span className="min-w-0"><span className={`block text-sm ${n.read_at ? "" : "font-semibold"}`}>{trMessage(n.title)}{!n.read_at && <span className="sr-only"> {tr("(unread)")}</span>}</span>{n.body && <span className="block text-sm text-muted">{trMessage(n.body)}</span>}<span className="block text-xs text-muted">{fmtDateTime(n.created_at, ctx.company.timezone)}</span></span></button></form></li>))}</ul>)}
-      <p className="mt-2 text-sm"><Link className="font-medium text-brand" href="/account">{tr("Account and security settings")}</Link></p>
+      <p className="mt-2 text-sm"><Link className="mr-2 font-medium text-brand" href="/notifications/settings">{tr("Choose what you're told about")}</Link><Link className="font-medium text-brand" href="/account">{tr("Account and security settings")}</Link></p>
     </>
   );
 }

@@ -8,8 +8,8 @@ Scope and design direction: [`docs/project-brief.md`](docs/project-brief.md) · 
 **Working and tested end to end** against a real database:
 
 - **Accounts:** sign-up with email confirmation, lockout, two-factor (TOTP + recovery codes), password reset, sessions, invitations, single sign-on (OpenID Connect) with verified domains and an optional "required" mode.
-- **Company set-up:** workspaces, onboarding with a 14-day trial, branches with a closure review, organisation, people, custom roles, access by region, brand and branch.
-- **Daily work:** tasks, checklists with review, approvals with multi-step routing, tickets with SLAs and escalation, SOPs with acknowledgements, training with quizzes and expiry, assets and licences, saved table views.
+- **Company set-up:** workspaces, onboarding with a 14-day trial, branches with opening hours, contacts, sales targets and a closure review, organisation, your own logo and colour, announcements, spreadsheet import, people, custom roles, access by region, brand and branch.
+- **Daily work:** tasks (one-off, repeating, or waiting for another task) as a list, board or calendar; checklists with review; shift handover notes; approvals with multi-step routing and cover while someone is away; tickets with SLAs and escalation, SOPs with acknowledgements, training with quizzes and expiry, assets and licences, saved table views.
 - **Inspections:** weighted scoring, findings, corrective actions, independent verification, and an offline mode that stores inspections and photos on the device and syncs them once.
 - **Purchasing and stock:** requisition → approval → order → partial receipt, supplier invoices, requests for quotes, a stock ledger.
 - **Franchise:** applicant pipeline, territories, agreements, fees, renewals, transfer, a public enquiry form, royalties and statements, opening projects with industry templates.
@@ -69,12 +69,10 @@ The brief lists several hundred screens. The core workflows above are complete, 
 |---|---|
 | Public website | Separate pages per industry and feature, book a demonstration, product updates, status page. (Home, pricing and help exist.) |
 | Getting data in | A sample-data workspace; importing people, stock counts and past sales. (Branches, suppliers and catalogue items can be imported.) |
-| Daily work | Calendar and board views, tasks that wait for other tasks, handing your approvals to a deputy, shift handover notes. |
-| Branches | Opening hours, a map, targets. |
-| Company | Your own logo and colour, choosing which notifications you get, favourites. |
+| Branches | A map of all branches (each address opens in OpenStreetMap). |
 | Finance | Ageing of unpaid royalties, disputes, closing a period, credit notes, PDF copies of statements and invoices. |
 | Purchasing | Returns to a supplier, supplier performance. |
-| Assets | Maintenance schedule, work orders, downtime, asset warranties. |
+| Assets | Maintenance schedule, work orders, downtime. |
 | Training | Learning paths, a printable certificate, attendance outside the education tools. |
 | People | Employee profile with contacts and documents, joining and leaving checklists. |
 | Customers | Surveys and feedback. |

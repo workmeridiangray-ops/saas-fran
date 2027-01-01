@@ -28,4 +28,7 @@ export const ES_CLIENT: Record<string, string> = {
   "Working…": "Un momento…",
   "Import {0}": "Importar {0}",
   "Check": "Comprobar",
+  "Remove from favourites": "Quitar de favoritos",
+  "Add to favourites": "Añadir a favoritos",
+  "Favourites": "Favoritos",
 };

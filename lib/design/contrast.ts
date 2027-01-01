@@ -17,5 +17,9 @@ export function contrastRatio(a: string, b: string): number {
 
 /** A company brand colour is accepted only if white text on it, and it on the page, are readable. */
 export function isAcceptableBrand(hex: string, canvas = "#FAF8F5"): boolean {
-  return contrastRatio(hex, "#FFFFFF") >= 4.5 && contrastRatio(hex, canvas) >= 4.5;
+  return contrastRatio(hex, "#FFFFFF") >= 4.5 && contrastRatio(hex, canvas) >= 4.5 && contrastRatio(hex, softBrand(hex)) >= 4.5;
+}
+/** The pale tint of a brand colour, used behind selected items. */
+export function softBrand(hex: string): string {
+  return "#" + [1, 3, 5].map((i) => Math.round(255 - (255 - parseInt(hex.slice(i, i + 2), 16)) * 0.1).toString(16).padStart(2, "0")).join("").toUpperCase();
 }

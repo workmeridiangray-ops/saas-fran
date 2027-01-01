@@ -11,6 +11,7 @@ import { Flash } from "@/components/ui/flash";
 import { ButtonLink, PageHeader, Panel, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
 import { BRANCH_LABEL, nextBranchStates, type BranchStatus } from "@/lib/rules/branch-lifecycle";
 import { fmtDateTime } from "@/lib/format";
+import { BranchExtras } from "./BranchExtras";
 import { loadFields } from "@/lib/studio";
 import { CustomFields } from "@/components/studio/CustomFields";
 import { isVisible, showValue, type CustomValues } from "@/lib/rules/studio";
@@ -47,7 +48,7 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
       <PageHeader title={b.name} description={`${b.code} · ${b.ownership === "franchise" ? tr("Franchise{0}", b.partner ? `: ${b.partner}` : "") : tr("Company-owned")} · ${b.timezone}`}
         actions={<>{b.status !== "closed" && ctx.has("archive", "branches") && <ButtonLink href={`/branches/${b.id}/close`} variant="danger">{b.status === "closing" ? tr("Continue closure") : tr("Review and close")}</ButtonLink>}</>} />
       <Flash ok={ok} err={err} />
-      <div className="mb-3 flex flex-wrap items-center gap-2"><Status tone={TONE[b.status]}>{tr(BRANCH_LABEL[b.status])}</Status><span className="text-sm text-muted">{tr("{0} open task{1}", d.tasks, d.tasks === 1 ? "" : "s")}</span>
+      <div className="mb-3 flex flex-wrap items-center gap-2"><Status tone={TONE[b.status]}>{tr(BRANCH_LABEL[b.status])}</Status>{b.address.line1 && <a href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(b.address.line1)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-touch items-center text-sm font-medium text-brand">{tr("Find on a map")}</a>}<span className="text-sm text-muted">{tr("{0} open task{1}", d.tasks, d.tasks === 1 ? "" : "s")}</span>
         {canEdit && moves.map((to) => (
           <form key={to} action={moveBranch}><input type="hidden" name="id" value={b.id} /><input type="hidden" name="to" value={to} /><SubmitButton variant="secondary" pending="…">{tr({ opening: "Mark opening", active: b.status === "closing" ? "Cancel closure" : b.status === "suspended" ? "Reactivate" : "Mark active", suspended: "Suspend", closing: "Start closure", planned: "Mark planned", closed: "Close" }[to])}</SubmitButton></form>
         ))}
@@ -76,6 +77,7 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
           <p className="mt-1 text-xs text-muted">{tr("Reports use the placement that applied at the time, so moving a branch doesn't rewrite the past.")}</p>
         </Panel>
       </div>
+      <BranchExtras ctx={ctx} branch={b} canEdit={canEdit} />
     </>
   );
 }

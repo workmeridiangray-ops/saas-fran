@@ -7,14 +7,15 @@ import { Flash } from "@/components/ui/flash";
 import { Button, ButtonLink, PageHeader, StateMessage, Status, TableWrap, Td, Th, type Tone } from "@/components/ui";
 import { fmtDateTime, titleCase } from "@/lib/format";
 import { SavedViews } from "@/components/ui/SavedViews";
+import { Board } from "./Board";
 
 export const generateMetadata = pageTitle("Tasks");
 const TONE: Record<string, Tone> = { open: "info", in_progress: "info", blocked: "warn", done: "ok", cancelled: "neutral" };
 
-export default async function Tasks({ searchParams }: { searchParams: Promise<{ filter?: string; status?: string; q?: string; ok?: string; err?: string }> }) {
+export default async function Tasks({ searchParams }: { searchParams: Promise<{ filter?: string; view?: string; status?: string; q?: string; ok?: string; err?: string }> }) {
   await loadLocale();
   const ctx = await requireCtx(); const denied = guard(ctx, "tasks", { module: "tasks", what: tr("tasks") }); if (denied) return denied;
-  const { filter = "all", status = "", q = "", ok, err } = await searchParams;
+  const { filter = "all", view = "list", status = "", q = "", ok, err } = await searchParams;
   const rows = await asUser(ctx.user.id, (db) => db.q<{ id: string; title: string; status: string; priority: string; due_at: string | null; branch: string | null; tz: string | null; assignee: string | null; mine: boolean }>(
     `select t.id, t.title, t.status, t.priority, t.due_at, b.name branch, b.timezone tz, coalesce(nullif(p.display_name,''), p.email) assignee, t.assignee_id = $2 mine
        from tasks t left join branches b on b.id = t.branch_id left join profiles p on p.id = t.assignee_id
@@ -31,12 +32,13 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
       <SavedViews ctx={ctx} page="/tasks" query={new URLSearchParams({ ...(filter !== "all" && { filter }), ...(status && { status }), ...(q && { q }) }).toString()} />
       <div className="mb-2 flex flex-wrap items-end gap-1.5">
         {tab("all", tr("All"))}{tab("mine", tr("Assigned to me"))}{tab("overdue", tr("Overdue"))}
-        <form className="flex flex-wrap items-end gap-1 sm:ml-auto" role="search" aria-label={tr("Filter tasks")}><input type="hidden" name="filter" value={filter} />
+        <form className="flex flex-wrap items-end gap-1 sm:ml-auto" role="search" aria-label={tr("Filter tasks")}><input type="hidden" name="filter" value={filter} />{view === "board" && <input type="hidden" name="view" value="board" />}
           <div><label htmlFor="q" className="mb-0.5 block text-xs font-medium text-muted">{tr("Search")}</label><input id="q" name="q" defaultValue={q} className="min-h-touch rounded-md border border-line-strong bg-surface px-1.5 text-sm" /></div>
           <div><label htmlFor="status" className="mb-0.5 block text-xs font-medium text-muted">{tr("Status")}</label><select id="status" name="status" defaultValue={status} className="min-h-touch rounded-md border border-line-strong bg-surface px-1.5 text-sm"><option value="">{tr("Any")}</option>{Object.keys(TONE).map((s) => <option key={s} value={s}>{tr(titleCase(s))}</option>)}</select></div>
           <Button type="submit">{tr("Apply")}</Button></form>
       </div>
-      {rows.length === 0 ? <StateMessage title={filter === "all" && !q && !status ? tr("No tasks yet") : tr("No tasks match")} actions={ctx.has("create", "tasks") ? <ButtonLink href="/tasks/new" variant="primary">{tr("Create a task")}</ButtonLink> : undefined}>{tr("Tasks track who does what by when, with comments and optional proof of completion.")}</StateMessage> : (
+      <div className="mb-2 flex gap-1" role="group" aria-label={tr("Show as")}>{([["list", tr("List")], ["board", tr("Board")]] as const).map(([v, l]) => <Link key={v} href={`/tasks?${new URLSearchParams({ filter, ...(q && { q }), ...(status && { status }), ...(v === "board" && { view: v }) })}`} aria-current={(view === "board" ? "board" : "list") === v ? "true" : undefined} className={`inline-flex min-h-touch items-center rounded-md px-1.5 text-sm ${(view === "board" ? "board" : "list") === v ? "bg-brand-soft font-medium" : "text-brand"}`}>{l}</Link>)}</div>
+      {rows.length > 0 && view === "board" ? <Board rows={rows} zone={ctx.company.timezone} canMove={ctx.has("edit", "tasks")} /> : rows.length === 0 ? <StateMessage title={filter === "all" && !q && !status ? tr("No tasks yet") : tr("No tasks match")} actions={ctx.has("create", "tasks") ? <ButtonLink href="/tasks/new" variant="primary">{tr("Create a task")}</ButtonLink> : undefined}>{tr("Tasks track who does what by when, with comments and optional proof of completion.")}</StateMessage> : (
         <TableWrap label={tr("Tasks")}><thead><tr><Th>{tr("Task")}</Th><Th>{tr("Branch")}</Th><Th>{tr("Assignee")}</Th><Th>{tr("Due")}</Th><Th>{tr("Priority")}</Th><Th>{tr("Status")}</Th></tr></thead>
           <tbody>{rows.map((t) => {
             const overdue = t.due_at && new Date(t.due_at) < new Date() && !["done", "cancelled"].includes(t.status);

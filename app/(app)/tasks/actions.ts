@@ -27,9 +27,11 @@ export async function createTask(f: FormData) {
 
 export async function setTaskStatus(f: FormData) {
   const ctx = await requireCtx(); const id = uuid(f, "id"); const to = str(f, "to");
-  return run(`/tasks/${id}`, `/tasks/${id}`, to === "done" ? "Task completed." : "Task updated.", async () => {
+  const back = str(f, "back") === "board" ? "/tasks?view=board" : `/tasks/${id}`;
+  return run(back, back, to === "done" ? "Task completed." : "Task updated.", async () => {
     if (!["open", "in_progress", "blocked", "done", "cancelled"].includes(to)) fail("Unknown status.");
     const note = str(f, "evidence_note");
+    if (back !== `/tasks/${id}` && to === "done" && (await asUser(ctx.user.id, (db) => db.one<{ r: boolean }>("select requires_evidence and length(coalesce(evidence_note, '')) < 3 r from tasks where id = $1", [id])))?.r) fail("This task needs proof of completion. Open it to add the proof.");
     const n = await asUser(ctx.user.id, (db) => db.q("update tasks set status = $2, evidence_note = coalesce(nullif($3,''), evidence_note) where id = $1 returning id", [id, to, note]));
     if (n.length === 0) fail("You can't update that task.");
   });
@@ -40,5 +42,19 @@ export async function addTaskComment(f: FormData) {
   return run(`/tasks/${id}`, `/tasks/${id}`, "Comment added.", async () => {
     const body = str(f, "body"); if (!body) fail("Write a comment first.");
     await asUser(ctx.user.id, (db) => db.q("insert into task_comments(company_id, task_id, author_id, body) values ($1,$2,$3,$4)", [ctx.companyId, id, ctx.user.id, body]));
+  });
+}
+
+export async function addTaskNeed(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id");
+  return run(`/tasks/${id}`, `/tasks/${id}`, "Saved. This task can't be marked done until that one is.", async () => {
+    const needs = uuid(f, "needs_id"); if (needs === id) fail("A task can't wait for itself.");
+    await asUser(ctx.user.id, (db) => db.q("insert into task_needs(company_id, task_id, needs_id) values ($1,$2,$3) on conflict do nothing", [ctx.companyId, id, needs]));
+  });
+}
+export async function removeTaskNeed(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id");
+  return run(`/tasks/${id}`, `/tasks/${id}`, "Removed. It no longer waits for that task.", async () => {
+    if ((await asUser(ctx.user.id, (db) => db.q("delete from task_needs where task_id = $1 and needs_id = $2 returning task_id", [id, uuid(f, "needs_id")]))).length === 0) fail("You can't update that task.");
   });
 }

@@ -45,6 +45,16 @@ Permissions are `resource:action` from `lib/rules/permissions.ts`. A role is a b
 | Time clock | `/time` (mine, team, staff numbers, my pay), `/api/v1/devices/punches` | any member; `people:approve` for the team | time entries, staff numbers | One open entry at a time; nobody approves their own time; terminal punches count once |
 | Payroll | `/payroll`, `/payroll/[id]` | `people:sensitive` | pay rates, pay runs, lines, adjustments | Stops at gross pay; the preparer can't approve; a day is never paid twice; paid time is locked |
 | Quotes and supplier invoices | `/purchasing/quotes/new`, `/purchasing/quotes/[id]`, `/purchasing?tab=invoices` | `purchasing:*` | quotes, supplier invoices | Suppliers never see each other's prices; an invoice is checked against what was ordered |
+| Public pages | `/welcome`, `/pricing`, `/help` | anyone | plans on sale | Prices come from the live plans; a first visit to `/` lands here |
+| Import | `/import?kind=branches\|suppliers\|items` | `branches:create`, `purchasing:create` | branches, suppliers, catalogue | Checked before anything is saved; all rows or none; English or Spanish column names; the same file twice adds nothing |
+| Repeating tasks | `/tasks/repeating` | `tasks:*` | task schedules | One task per day it's due, in the branch's time zone; after an outage only the latest; a closed branch stops its schedule |
+| Board and calendar | `/tasks?view=board`, `/calendar` | `tasks:view` | tasks and everything with a date | Cards move with buttons; each item on its day at the branch |
+| Task order | on `/tasks/[id]` | `tasks:edit` | task needs | A waiting task can't be finished first; no circles; the next person is told |
+| Handover | `/handover` | anyone who works at the branch | handover notes, reads | Shows who has read each note; can't be edited afterwards |
+| Approval cover | `/approvals/cover` | `approvals:approve` | approval cover, decisions | The absent person's step, limit and branches apply; never their own request; the decision names both people |
+| Announcements | `/announcements` | send: `organisation:edit` | announcements | Whole company or chosen branches; outside people never see them |
+| Logo and colour | `/organisation/branding` | `organisation:configure` | company branding | A colour that can't be read is refused |
+| Notification settings, favourites | `/notifications/settings`, star in the top bar | any member | mutes, favourites | Private to you |
 | Platform admin | `/platform`, `/platform/companies`, `/platform/companies/[id]`, `/platform/invoices`, `/platform/plans` | platform staff | all (service access) | Suspend/reactivate with a recorded reason; versioned plans; mark invoices paid; every action audited under the operator's id |
 
 ## Not built
@@ -65,4 +75,6 @@ See "In the brief, not built yet" and "What isn't built, and why" in the README.
 | 10 | Time clock → approval → pay run → export | `tests/e2e/27-payroll.mjs` |
 | 11 | Checklist → review → sent back → approved | `tests/e2e/28-checklists.mjs` |
 | 13 | Correcting a form after an error on a slow device | `tests/e2e/29-retyping.mjs` |
+| 14 | Public pages, import, repeating tasks, announcements | `tests/e2e/30-public-import-repeat.mjs` |
+| 15 | Task order, board, calendar, handover, approval cover, branch details, branding, notification choices, favourites | `tests/e2e/31-daily-work.mjs` |
 | 12 | Every screen in Spanish | `tests/e2e/15-language.mjs`, `lib/i18n.test.ts` |
