@@ -121,3 +121,17 @@ const decideInvoice = (f: FormData, to: string, msg: string) => { const po = uui
 export async function approveInvoice(f: FormData) { return decideInvoice(f, "approved", "Invoice approved for payment."); }
 export async function rejectInvoice(f: FormData) { return decideInvoice(f, "rejected", "Invoice sent back to the supplier."); }
 export async function payInvoice(f: FormData) { return decideInvoice(f, "paid", "Marked as paid. The supplier has been told."); }
+
+export async function returnGoods(f: FormData) {
+  const po = uuid(f, "po_id"), back = `/purchasing/orders/${po}`;
+  return run(back, back, "Return recorded. The supplier has been told if they use the portal.", async () => {
+    const ctx = await requireCtx(), qty = Number(str(f, "qty").replace(",", ".")), reason = str(f, "reason"); if (!(qty > 0) || !Number.isFinite(qty)) fail("Enter how many are going back."); if (reason.length < 3) fail("Say why they're going back.");
+    await asUser(ctx.user.id, (db) => db.q("select public.return_goods($1,$2,$3)", [uuid(f, "line"), qty, reason]));
+  });
+}
+const settleReturn = (f: FormData, to: "credited" | "replaced") => {
+  const back = `/purchasing/orders/${uuid(f, "po_id")}`;
+  return run(back, back, to === "replaced" ? "Replacement recorded and added to stock." : "Credit recorded.", async () => { const ctx = await requireCtx(); await asUser(ctx.user.id, (db) => db.q("select public.settle_return($1,$2,$3)", [uuid(f, "id"), to, str(f, "ref")])); });
+};
+export async function returnCredited(f: FormData) { return settleReturn(f, "credited"); }
+export async function returnReplaced(f: FormData) { return settleReturn(f, "replaced"); }

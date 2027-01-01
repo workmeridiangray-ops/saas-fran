@@ -27,7 +27,7 @@ export function Status({ tone, children }: { tone: Tone; children: React.ReactNo
 /* ---------- Buttons ---------- */
 const base = "inline-flex min-h-touch items-center justify-center gap-1 rounded-md px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 const variants = {
-  primary: "bg-brand text-white hover:bg-[#172E6E]",
+  primary: "bg-brand text-white hover:brightness-90",
   secondary: "border border-line-strong bg-surface text-ink hover:bg-sunken",
   danger: "border border-danger bg-surface text-danger hover:bg-danger-bg",
 };

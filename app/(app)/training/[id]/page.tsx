@@ -10,7 +10,7 @@ import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
 import { Alert, PageHeader, Panel, Status } from "@/components/ui";
 import { attemptsLeft } from "@/lib/rules/training";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, titleCase } from "@/lib/format";
 
 export default async function CoursePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   await loadLocale();
@@ -51,7 +51,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
           <Panel title={tr("Assign")}><form action={assignCourse} className="space-y-1.5"><input type="hidden" name="course_id" value={id} />
             <fieldset><legend className="sr-only">{tr("People")}</legend><div className="max-h-[14rem] overflow-y-auto">{d.people.map((p) => <label key={p.user_id} className="flex min-h-touch items-center gap-1 text-sm"><input type="checkbox" name="user_ids" value={p.user_id} />{p.name}</label>)}</div></fieldset>
             <SubmitButton pending={tr("Assigning…")}>{tr("Assign course")}</SubmitButton><p className="text-xs text-muted">{tr("Reassigning someone who failed or whose certificate expired restarts their attempts.")}</p></form></Panel>
-          <Panel title={tr("Completion")}>{d.roster.length === 0 ? <p className="text-sm text-muted">{tr("Not assigned yet.")}</p> : <ul className="divide-y divide-line">{d.roster.map((r, i) => <li key={i} className="flex items-center justify-between py-1 text-sm"><span>{r.who}</span><Status tone={r.status === "passed" ? "ok" : r.status === "failed" ? "danger" : "info"}>{r.status === "assigned" ? tr("To do") : `${r.status[0]!.toUpperCase()}${r.status.slice(1)}${r.score !== null ? ` ${r.score}%` : ""}`}</Status></li>)}</ul>}</Panel></div>}
+          <Panel title={tr("Completion")}>{d.roster.length === 0 ? <p className="text-sm text-muted">{tr("Not assigned yet.")}</p> : <ul className="divide-y divide-line">{d.roster.map((r, i) => <li key={i} className="flex items-center justify-between py-1 text-sm"><span>{r.who}</span><Status tone={r.status === "passed" ? "ok" : r.status === "failed" ? "danger" : "info"}>{r.status === "assigned" ? tr("To do") : `${tr(titleCase(r.status))}${r.score !== null ? ` ${r.score}%` : ""}`}</Status></li>)}</ul>}</Panel></div>}
       </div>
     </>
   );

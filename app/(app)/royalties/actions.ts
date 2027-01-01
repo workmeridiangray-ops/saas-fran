@@ -1,5 +1,5 @@
 "use server";
-import { asUser } from "@/lib/db";
+import { asUser, type Db } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
 import { allocatePayment, calculateRoyalty, ruleFor, type RoyaltyRule } from "@/lib/rules/royalty";
@@ -67,6 +67,22 @@ export async function moveStatement(f: FormData) {
   });
 }
 
+/** Oldest issued statement first, never more than is owed on each. */
+async function allocate(db: Db, company: string, pay: string, partner: string, amount: number): Promise<number> {
+  const open = await db.q<{ id: string; due_date: string; outstanding: string }>("select s.id, s.due_date::text, app.statement_outstanding(s.id)::text outstanding from statements s where s.partner_id = $1 and s.status = 'issued'", [partner]);
+  const { allocations } = allocatePayment("franchise_royalty", amount, open.map((o) => ({ id: o.id, kind: "franchise_royalty" as const, dueDate: o.due_date, outstandingMinor: Number(o.outstanding) })));
+  for (const a of allocations) await db.q("insert into payment_allocations(company_id, payment_id, statement_id, amount_minor) values ($1,$2,$3,$4)", [company, pay, a.itemId, a.amountMinor]);
+  return allocations.length;
+}
+export async function applyPayment(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id");
+  return run("/royalties?tab=payments", "/royalties?tab=payments", "Applied to the oldest statements first.", () => asUser(ctx.user.id, async (db) => {
+    if (!ctx.has("pay", "royalties")) fail("You don't have permission to record payments.");
+    const p = await db.one<{ partner_id: string; free: string }>("select partner_id, (amount_minor - coalesce((select sum(amount_minor) from payment_allocations a where a.payment_id = p.id), 0))::text free from partner_payments p where id = $1 and company_id = $2", [id, ctx.companyId]);
+    if (!p || Number(p.free) <= 0 || (await allocate(db, ctx.companyId, id, p.partner_id, Number(p.free))) === 0) fail("There is nothing to apply it to.");
+  }));
+}
+
 export async function recordPayment(f: FormData) {
   const ctx = await requireCtx(); const partner = uuid(f, "partner_id");
   return run("/royalties?tab=payments", "/royalties?tab=payments", "Payment recorded and applied to the oldest statements first.", async () => {
@@ -74,9 +90,31 @@ export async function recordPayment(f: FormData) {
     const received = str(f, "received_on"); if (!/^\d{4}-\d{2}-\d{2}$/.test(received)) fail("Set the date received.");
     await asUser(ctx.user.id, async (db) => {
       const pay = (await db.one<{ id: string }>("insert into partner_payments(company_id, partner_id, amount_minor, received_on, reference, recorded_by) values ($1,$2,$3,$4,$5,$6) returning id", [ctx.companyId, partner, amount, received, str(f, "reference"), ctx.user.id]))!.id;
-      const open = await db.q<{ id: string; due_date: string; outstanding: string }>("select s.id, s.due_date::text, app.statement_outstanding(s.id)::text outstanding from statements s where s.partner_id = $1 and s.status = 'issued'", [partner]);
-      const { allocations } = allocatePayment("franchise_royalty", amount, open.map((o) => ({ id: o.id, kind: "franchise_royalty" as const, dueDate: o.due_date, outstandingMinor: Number(o.outstanding) })));
-      for (const a of allocations) await db.q("insert into payment_allocations(company_id, payment_id, statement_id, amount_minor) values ($1,$2,$3,$4)", [ctx.companyId, pay, a.itemId, a.amountMinor]);
+      await allocate(db, ctx.companyId, pay, partner, amount);
     });
   });
 }
+
+const call = (f: FormData, back: string, ok: string, sql: string, args: (company: string) => unknown[]) => run(back, back, ok, async () => { const ctx = await requireCtx(); await asUser(ctx.user.id, (db) => db.q(sql, args(ctx.companyId))); });
+export async function proposeCredit(f: FormData) {
+  const id = uuid(f, "id"), back = `/royalties/${id}`;
+  return run(back, back, "Credit note sent for approval.", async () => {
+    const ctx = await requireCtx(), amount = money(f, "amount", "Amount"), reason = str(f, "reason"); if (amount <= 0) fail("Enter the amount to credit."); if (reason.length < 3) fail("Say why this is being credited.");
+    await asUser(ctx.user.id, (db) => db.q("select public.propose_credit($1,$2,$3)", [id, amount, reason]));
+  });
+}
+const decideCredit = (f: FormData, issue: boolean) => call(f, `/royalties/${uuid(f, "id")}`, issue ? "Credit note issued. Less is owed now." : "Credit note declined.", "select public.decide_credit($1,$2,$3)", () => [uuid(f, "credit_id"), issue, str(f, "note")]);
+export async function issueCredit(f: FormData) { return decideCredit(f, true); }
+export async function declineCredit(f: FormData) { return decideCredit(f, false); }
+export async function openDispute(f: FormData) {
+  const id = uuid(f, "id"), back = `/royalties/${id}`;
+  return run(back, back, "Dispute recorded.", async () => { const ctx = await requireCtx(), reason = str(f, "reason"); if (reason.length < 3) fail("Say what the partner disagrees with."); await asUser(ctx.user.id, (db) => db.q("select public.open_dispute($1,$2)", [id, reason])); });
+}
+const resolveDispute = (f: FormData, upheld: boolean) => {
+  const back = `/royalties/${uuid(f, "id")}`;
+  return run(back, back, "Dispute settled.", async () => { const ctx = await requireCtx(), text = str(f, "resolution"); if (text.length < 3) fail("Say how it was settled."); await asUser(ctx.user.id, (db) => db.q("select public.resolve_dispute($1,$2,$3)", [uuid(f, "dispute_id"), upheld, text])); });
+};
+export async function upholdDispute(f: FormData) { return resolveDispute(f, true); }
+export async function rejectDispute(f: FormData) { return resolveDispute(f, false); }
+export async function closeMonth(f: FormData) { return call(f, "/royalties?tab=close", "Month closed.", "select public.close_month($1,$2::date)", (c) => [c, `${str(f, "month")}-01`]); }
+export async function reopenMonth(f: FormData) { return call(f, "/royalties?tab=close", "Month reopened.", "select public.reopen_month($1,$2)", () => [uuid(f, "id"), str(f, "reason")]); }

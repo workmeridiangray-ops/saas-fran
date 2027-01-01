@@ -55,6 +55,9 @@ Permissions are `resource:action` from `lib/rules/permissions.ts`. A role is a b
 | Announcements | `/announcements` | send: `organisation:edit` | announcements | Whole company or chosen branches; outside people never see them |
 | Logo and colour | `/organisation/branding` | `organisation:configure` | company branding | A colour that can't be read is refused |
 | Notification settings, favourites | `/notifications/settings`, star in the top bar | any member | mutes, favourites | Private to you |
+| Credit notes, disputes, month end | on `/royalties/[id]`, `/royalties?tab=close` | `royalties:*` | credit notes, disputes, month closes | A credit note needs a second person and can't exceed what is owed; a closed month's sales, statements and payments can't change; reopening needs a reason and stays on record |
+| Supplier returns and performance | on `/purchasing/orders/[id]`, `/purchasing?tab=performance` | `purchasing:*` | supplier returns, stock movements | Returned goods leave stock and can't be paid for unless replaced |
+| Printable documents | `/print/statement/[id]`, `/print/order/[id]`, `/print/invoice/[id]` | as the record | as the record | One clean page; the browser's print window saves it as a PDF |
 | Platform admin | `/platform`, `/platform/companies`, `/platform/companies/[id]`, `/platform/invoices`, `/platform/plans` | platform staff | all (service access) | Suspend/reactivate with a recorded reason; versioned plans; mark invoices paid; every action audited under the operator's id |
 
 ## Not built
@@ -77,4 +80,5 @@ See "In the brief, not built yet" and "What isn't built, and why" in the README.
 | 13 | Correcting a form after an error on a slow device | `tests/e2e/29-retyping.mjs` |
 | 14 | Public pages, import, repeating tasks, announcements | `tests/e2e/30-public-import-repeat.mjs` |
 | 15 | Task order, board, calendar, handover, approval cover, branch details, branding, notification choices, favourites | `tests/e2e/31-daily-work.mjs` |
+| 16 | Ageing, credit notes, disputes, month end, printable documents, supplier returns and performance | `tests/e2e/32-month-end-returns.mjs` |
 | 12 | Every screen in Spanish | `tests/e2e/15-language.mjs`, `lib/i18n.test.ts` |

@@ -16,6 +16,7 @@
 | `MAIL_FROM` | no | Sender shown on email. |
 | `RETENTION_DAYS` | no | Days a closed company stays before deletion. Default 90, minimum 30. |
 | `BILLING_INSTRUCTIONS` | no | Text shown with unpaid invoices (bank details). |
+| `INVOICE_SELLER` | before billing | Your business name, address and tax number, printed on customers' invoices (`\n` starts a new line). Ask your accountant what your country requires. |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | for cards | Both are needed for "Pay by card" to appear. |
 | `STRIPE_API_BASE`, `DNS_SERVER` | **never in production** | Point payments and domain checks at test stand-ins. Leave unset. |
 | `WEBHOOK_ALLOW_PRIVATE` | **never in production** | Set to `1` only in automated tests, to let webhooks reach `http://127.0.0.1`. Leaving it on lets customers point webhooks at your internal network. |

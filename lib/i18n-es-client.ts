@@ -31,4 +31,5 @@ export const ES_CLIENT: Record<string, string> = {
   "Remove from favourites": "Quitar de favoritos",
   "Add to favourites": "Añadir a favoritos",
   "Favourites": "Favoritos",
+  "Print or save as PDF": "Imprimir o guardar como PDF",
 };

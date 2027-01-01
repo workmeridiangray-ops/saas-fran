@@ -70,8 +70,6 @@ The brief lists several hundred screens. The core workflows above are complete, 
 | Public website | Separate pages per industry and feature, book a demonstration, product updates, status page. (Home, pricing and help exist.) |
 | Getting data in | A sample-data workspace; importing people, stock counts and past sales. (Branches, suppliers and catalogue items can be imported.) |
 | Branches | A map of all branches (each address opens in OpenStreetMap). |
-| Finance | Ageing of unpaid royalties, disputes, closing a period, credit notes, PDF copies of statements and invoices. |
-| Purchasing | Returns to a supplier, supplier performance. |
 | Assets | Maintenance schedule, work orders, downtime. |
 | Training | Learning paths, a printable certificate, attendance outside the education tools. |
 | People | Employee profile with contacts and documents, joining and leaving checklists. |
