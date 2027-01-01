@@ -20,6 +20,6 @@ export async function submitForApproval(db: Db, a: { companyId: string; userId: 
     "insert into approval_requests(company_id, branch_id, kind, subject_id, title, amount_minor, requester_id, steps) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id",
     [a.companyId, a.branchId, a.kind, a.subjectId, a.title, a.amountMinor, a.userId, JSON.stringify(steps)]))!.id;
   // Tell the people who can decide step 1.
-  if (steps[0]?.role_id) await db.q("select public.notify_role($1, $2, $3, $4, $5)", [a.companyId, steps[0].role_id, `Approval needed: ${a.title}`, "", `/approvals?open=${req}`]);
+  if (steps[0]?.role_id) await db.q("select public.notify_role($1, $2, $3, $4, $5, $6)", [a.companyId, steps[0].role_id, `Approval needed: ${a.title}`, "", `/approvals?open=${req}`, a.branchId]);
   return req;
 }

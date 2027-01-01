@@ -81,4 +81,5 @@ See "In the brief, not built yet" and "What isn't built, and why" in the README.
 | 14 | Public pages, import, repeating tasks, announcements | `tests/e2e/30-public-import-repeat.mjs` |
 | 15 | Task order, board, calendar, handover, approval cover, branch details, branding, notification choices, favourites | `tests/e2e/31-daily-work.mjs` |
 | 16 | Ageing, credit notes, disputes, month end, printable documents, supplier returns and performance | `tests/e2e/32-month-end-returns.mjs` |
+| 17 | People limited to one branch: training, documents, checklists, buying, leave and approvals at their branch only | `tests/e2e/33-branch-limited.mjs`, `tests/db/limited_staff.sql` |
 | 12 | Every screen in Spanish | `tests/e2e/15-language.mjs`, `lib/i18n.test.ts` |

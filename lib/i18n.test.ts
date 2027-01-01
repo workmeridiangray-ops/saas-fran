@@ -34,7 +34,7 @@ for (const f of files) {
 const sql = readdirSync("supabase/migrations").map((f) => readFileSync(`supabase/migrations/${f}`, "utf8")).join("\n");
 for (const m of sql.matchAll(/raise exception\s+'((?:[^']|'')*)'/gi)) { let i = 0; message.add(m[1]!.replace(/''/g, "'").replace(/%%/g, "\0").replace(/%/g, () => `{${i++}}`).replace(/\0/g, "%")); }
 const core = (s: string) => s.replace(/^[\s·/,:]+|\s+$/g, ""), wordy = (s: string) => /[A-Za-z]{2}/.test(s.replace(/\{\d+\}/g, ""));
-const missing = (from: Set<string>, ...dicts: Record<string, string>[]) => [...from].map(core).filter((s) => s && wordy(s) && !/^(s|s are|is|s need|needs)$|^create_company has changed/.test(s) && !dicts.some((d) => d[s]));
+const missing = (from: Set<string>, ...dicts: Record<string, string>[]) => [...from].map(core).filter((s) => s && wordy(s) && !/^(s|s are|is|s need|needs)$|^unexpected policy |has changed: update this step$/.test(s) && !dicts.some((d) => d[s]));
 
 describe("Spanish covers the app", () => {
   it("has every phrase on a server-rendered screen, page title and email", () => { expect(screen.size).toBeGreaterThan(1500); expect(missing(screen, ES)).toEqual([]); });

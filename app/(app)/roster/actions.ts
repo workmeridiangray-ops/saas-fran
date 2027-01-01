@@ -27,8 +27,7 @@ export async function requestLeave(f: FormData) {
     const kind = ["annual", "sick", "unpaid", "other"].includes(str(f, "kind")) ? str(f, "kind") : "annual";
     await asUser(ctx.user.id, async (db) => {
       await db.q("insert into leave_requests(company_id, user_id, from_date, to_date, kind, reason) values ($1,$2,$3,$4,$5,$6)", [ctx.companyId, ctx.user.id, from, to, kind, str(f, "reason")]);
-      const roles = await db.q<{ id: string }>("select id from roles where company_id = $1 and (grants @> '[{\"resource\":\"people\",\"actions\":[\"approve\"]}]'::jsonb or name = 'Company owner')", [ctx.companyId]);
-      for (const r of roles) await db.q("select public.notify_role($1,$2,$3,$4,$5)", [ctx.companyId, r.id, "Leave request", `${ctx.user.displayName || ctx.user.email}: ${from} to ${to}`, "/roster?tab=approvals"]);
+      await db.q("select public.notify_managers($1,$2,'people','approve',$3,$4,$5)", [ctx.companyId, ctx.user.id, "Leave request", `${ctx.user.displayName || ctx.user.email}: ${from} to ${to}`, "/roster?tab=approvals"]);
     });
   });
 }
