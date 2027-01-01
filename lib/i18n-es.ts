@@ -788,7 +788,6 @@ export const ES: Record<string, string> = {
   "Revoke": "Revocar",
   "Use:": "Usa:",
   ". Also": ". También",
-  ". Read-only, 120 requests a minute, paged with": ". Solo lectura, 120 peticiones por minuto, paginadas con",
   "New API key": "Nueva clave de API",
   "Create key": "Crear clave",
   "Reporting dashboard": "Panel de informes",
@@ -2315,4 +2314,9 @@ export const ES: Record<string, string> = {
   "Safety equipment present and in date": "Equipo de seguridad presente y en vigor",
   "Staff in correct uniform": "Personal con el uniforme correcto",
   "Current SOPs displayed": "Procedimientos vigentes a la vista",
+  ". 120 requests a minute, paged with": ". 120 peticiones por minuto, paginadas con",
+  "Printers and time clocks can send data to": "Las impresoras y los relojes de fichar pueden enviar datos a",
+  "and": "y",
+  "API key": "clave de API",
+  "signing secret": "secreto de firma",
 };

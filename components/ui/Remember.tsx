@@ -14,6 +14,8 @@ const fields = (f: HTMLFormElement) => [...f.elements].filter((e): e is HTMLInpu
 // Keyed by page and field names, not position: an error banner can shift which index a form has.
 const sig = (f: HTMLFormElement) => `${KEY}${location.pathname}:${fields(f).map((e) => e.name).join(",")}`;
 
+const slot = (e: { name: string; type: string; value: string }) => (e.type === "checkbox" ? `${e.name}=${e.value}` : e.name);
+
 export function Remember() {
   const path = usePathname(); const search = useSearchParams().toString();
   // Runs on every navigation, not just the first load: a failed save comes back as a client-side transition.
@@ -26,14 +28,14 @@ export function Remember() {
     // The failed page's form may not be in the DOM yet when the URL changes, and React resets a form once its
     // action settles. So keep looking for a short while and apply the saved values whenever a form shows up.
     const done = new Set<string>(); let ticks = 0;
-    let typed = false; const stop = () => { typed = true; }; document.addEventListener("input", stop, true); document.addEventListener("change", stop, true);
+    // A field the person has touched since is theirs; the others are still filled in around it.
+    const touched = new Set<string>(); const stop = (ev: Event) => { const e = ev.target as HTMLInputElement; if (e?.name) touched.add(slot(e)); }; document.addEventListener("input", stop, true); document.addEventListener("change", stop, true);
     const apply = () => {
-      if (typed) return;
       try {
         for (const f of [...document.forms].filter(isWorkForm)) {
           const key = sig(f); const raw = sessionStorage.getItem(key); if (!raw) continue;
           const saved = JSON.parse(raw) as Record<string, string | string[]>;
-          for (const e of fields(f)) { const v = saved[e.name]; if (v === undefined) continue;
+          for (const e of fields(f)) { const v = saved[e.name]; if (v === undefined || touched.has(slot(e))) continue;
             // Only fields still at their starting value are filled: anything the person already changed is theirs.
           if (e instanceof HTMLInputElement && (e.type === "checkbox" || e.type === "radio")) { if (e.checked === e.defaultChecked) e.checked = Array.isArray(v) ? v.includes(e.value) : v === e.value; }
           else if (e instanceof HTMLSelectElement) { const def = [...e.options].find((o) => o.defaultSelected)?.value ?? e.options[0]?.value ?? ""; if (!Array.isArray(v) && e.value === def && e.value !== v) e.value = v; }

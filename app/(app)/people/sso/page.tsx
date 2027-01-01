@@ -47,7 +47,7 @@ export default async function SsoSettings({ searchParams }: { searchParams: Prom
           <FormCard title={tr("3. Choose the policy")}>
             <form action={savePolicy} className="space-y-2">
               <Select label={tr("Single sign-on is")} name="mode" defaultValue={c.enforced ? "required" : c.enabled ? "optional" : "off"} options={[{ value: "off", label: tr("Off") }, { value: "optional", label: tr("Allowed alongside passwords") }, { value: "required", label: tr("Required at your domains") }]} hint={tr("When required, company owners can still use a password, so a provider outage can't lock everyone out.")} />
-              <Select label={tr("When someone new signs in")} name="default_role_id" defaultValue={c.default_role_id ?? ""} placeholder={tr("Refuse unless they were invited")} options={roles.map((r) => ({ value: r.id, label: tr("Add them as {0}", r.name) }))} />
+              <Select label={tr("When someone new signs in")} name="default_role_id" defaultValue={c.default_role_id ?? ""} placeholder={tr("Refuse unless they were invited")} options={roles.map((r) => ({ value: r.id, label: tr("Add them as {0}", tr(r.name)) }))} />
               <SubmitButton>{tr("Save policy")}</SubmitButton>
             </form>
             <p className="text-xs text-muted">{tr("Two-factor authentication set up in this app is still asked for after single sign-on.")}</p>

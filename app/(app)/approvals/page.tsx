@@ -26,7 +26,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
       rules: await db.q<{ id: string; name: string; kind: string; min_amount_minor: string | null; max_amount_minor: string | null; steps: { label: string }[] }>("select id, name, kind, min_amount_minor, max_amount_minor, steps from approval_rules where company_id = $1 order by kind, min_amount_minor nulls first", [ctx.companyId]),
       roles: await db.q<{ id: string; name: string }>("select id, name from roles where company_id = $1 order by name", [ctx.companyId]),
     }));
-    const canConfig = ctx.has("configure", "approvals"); const roleOpts = d.roles.map((r) => ({ value: r.id, label: r.name }));
+    const canConfig = ctx.has("configure", "approvals"); const roleOpts = d.roles.map((r) => ({ value: r.id, label: tr(r.name) }));
     return (
       <>
         <PageHeader title={tr("Approval rules")} description={tr("Who must approve what. The most specific matching rule wins.")} actions={<Link href="/approvals" className="inline-flex min-h-touch items-center text-sm font-medium text-brand">{tr("Back to inbox")}</Link>} />

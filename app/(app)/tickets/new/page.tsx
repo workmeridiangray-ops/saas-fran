@@ -1,3 +1,4 @@
+import { titleCase } from "@/lib/format";
 import { loadLocale, pageTitle, tr } from "@/lib/t";
 import Link from "next/link";
 import { asUser } from "@/lib/db";
@@ -24,7 +25,7 @@ export default async function NewTicket({ searchParams }: { searchParams: Promis
       <PageHeader title={tr("Raise a ticket")} /><Flash err={err} />
       <FormCard><form action={createTicket} className="space-y-2">
         <div className="grid gap-2 sm:grid-cols-2"><Select label={tr("Type")} name="kind" options={[{ value: "internal", label: tr("Internal request") }, { value: "customer_complaint", label: tr("Customer complaint") }, { value: "incident", label: tr("Incident / safety") }]} />
-          <Select label={tr("Priority")} name="priority" defaultValue="normal" options={["low", "normal", "high", "urgent"].map((v) => ({ value: v, label: v[0]!.toUpperCase() + v.slice(1) }))} /></div>
+          <Select label={tr("Priority")} name="priority" defaultValue="normal" options={["low", "normal", "high", "urgent"].map((v) => ({ value: v, label: tr(titleCase(v)) }))} /></div>
         <Field label={tr("Title")} name="title" required /><TextArea label={tr("What happened?")} name="body" rows={4} />
         <div className="grid gap-2 sm:grid-cols-2"><Select label={tr("Branch")} name="branch_id" placeholder={tr("Company-wide")} options={o.branches.map((b) => ({ value: b.id, label: b.name }))} /><Select label={tr("Assign to")} name="assignee_id" placeholder={tr("Unassigned")} options={o.people.map((p) => ({ value: p.user_id, label: p.name }))} /></div>
         <Field label={tr("Category")} name="category" placeholder={tr("Equipment, purchasing, refund…")} />

@@ -4,6 +4,7 @@ import { submitEnquiry } from "./actions";
 import { Field, FormCard, TextArea } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
+import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 
 export const generateMetadata = pageTitle("Franchise enquiry");
 
@@ -23,6 +24,7 @@ export default async function Apply({ params, searchParams }: { params: Promise<
           <Field label={tr("Your name")} name="name" required autoComplete="name" /><Field label={tr("Email")} name="email" type="email" required autoComplete="email" /><Field label={tr("Phone")} name="phone" type="tel" autoComplete="tel" />
           <TextArea label={tr("Where would you like to open, and what's your background?")} name="message" rows={4} /><SubmitButton className="w-full" pending={tr("Sending…")}>{tr("Send enquiry")}</SubmitButton>
           <p className="text-xs text-muted">{tr("We use your details only to respond to this enquiry.")}</p></form></FormCard></>)}
+      <LanguageSwitch next={`/apply/${encodeURIComponent(slug)}`} />
     </main>
   );
 }

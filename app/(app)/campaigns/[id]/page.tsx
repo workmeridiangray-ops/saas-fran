@@ -28,7 +28,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   return (
     <>
       <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/campaigns" className="text-brand underline">{tr("Campaigns")}</Link> / {c.name}</nav>
-      <PageHeader title={c.name} description={tr("{0} to {1}{2}{3}", fmtDate(c.starts_on), fmtDate(c.ends_on), c.brand ? ` · ${c.brand}` : "", c.budget_minor ? tr(" · budget {0}", money(c.budget_minor)) : "")} actions={<>{c.status === "draft" && c.central && <ButtonLink href={`/campaigns/${id}/edit`}>{tr("Edit")}</ButtonLink>}<Status tone={p === "Running" ? "ok" : p === "In review" ? "warn" : "info"}>{p}</Status></>} />
+      <PageHeader title={c.name} description={tr("{0} to {1}{2}{3}", fmtDate(c.starts_on), fmtDate(c.ends_on), c.brand ? ` · ${c.brand}` : "", c.budget_minor ? tr(" · budget {0}", money(c.budget_minor)) : "")} actions={<>{c.status === "draft" && c.central && <ButtonLink href={`/campaigns/${id}/edit`}>{tr("Edit")}</ButtonLink>}<Status tone={p === "Running" ? "ok" : p === "In review" ? "warn" : "info"}>{tr(p)}</Status></>} />
       <Flash ok={ok} err={err} />
       {c.status === "draft" && c.review_note && <div className="mb-2 max-w-prose"><Alert tone="warn" title={tr("Sent back")}>{c.review_note}</Alert></div>}
       {c.status === "draft" && c.central && <form action={sendForReview} className="mb-3"><input type="hidden" name="id" value={id} /><SubmitButton pending={tr("Sending…")}>{tr("Send for approval")}</SubmitButton></form>}

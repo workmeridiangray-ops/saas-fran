@@ -94,5 +94,8 @@ await step("housekeeping releases lapsed reservations", async () => {
   const res = await owner.request.post(BASE + "/api/cron/renewals", { headers: { Authorization: "Bearer test-cron-secret-0123456789" } }); expect(res.ok(), "cron " + res.status());
   expect((await q("select status from territories where name = 'Harbour' and company_id = (select id from companies where name = $1)", [CO]))[0].status === "available", "reservation did not lapse");
 }, owner);
+await step("an applicant can read the enquiry page in Spanish and stays on it", async () => {
+  const c = await browser.newContext(); const p = await c.newPage(); await p.goto(BASE + "/apply/" + slug); await p.getByRole("button", { name: "Español" }).click(); await p.getByRole("heading", { name: new RegExp(`Franquicia.*${CO}`) }).waitFor(); expect(new URL(p.url()).pathname === "/apply/" + slug, p.url()); await c.close();
+});
 await step("no browser errors", async () => expect(errors.length === 0, errors.join(" | ")));
 await browser.close(); process.exit(summary() ? 1 : 0);

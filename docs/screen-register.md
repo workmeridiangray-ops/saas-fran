@@ -34,14 +34,21 @@ Permissions are `resource:action` from `lib/rules/permissions.ts`. A role is a b
 | Reports (extended) | schedules, export history on `/reports` | `reports:*` | schedules, runs | Scheduled CSV runs as the person who set it up and stops if they lose access; every export is logged |
 | Configuration studio | `/studio` | `studio:*` (members can read definitions) | custom fields, terminology | Fields are typed and validated in the database; a field's key and type never change, options can only be added; archiving hides a field but keeps its values; renamed terms apply to menus and page titles |
 | Report builder | `/reports/builder`, `/api/export/custom/[id]` | `reports:*` plus export on the dataset | custom reports | SQL is built only from a whitelist of columns and filters; runs as the person, so row scope applies; custom fields appear as columns |
-| Language | switch on sign-in and in the sidebar | any | cookie only | Spanish for menus, shell, sign-in and the command centre; other text stays English |
-| Portal | `/portal`; invite from `/people` | outside members only | memberships (external kind, supplier link), purchase order acknowledgement | A supplier sees only orders for its own supplier, through functions; contractors see only tasks assigned to them; auditors get inspections; roles are fixed by the system, not chosen by the inviter; suspending removes access at once |
+| Language | switch on sign-in and in the sidebar | any | `profiles.locale` and a cookie | English and Spanish on every screen, result, refusal, notification and email; a new device starts in the person's language |
+| Portal | `/portal` (orders, quotes, invoices); invite from `/people` | outside members only | memberships (external kind, supplier link), quotes, supplier invoices | A supplier sees only its own orders, quotes and invoices, through functions; contractors see only tasks and quotes given to them; auditors run inspections |
 | Records | `/records/[type]`, `/records/[type]/new`, `/records/[type]/[id]`; types are made in `/studio` | `records:*` (read the types: any member) | record types, records | A record starts at the first status; moves follow the type's flow (one step or free); statuses can be added, never renamed; fields are validated per type; archived types take no new records |
 | Table views | saved views on branches, tasks and tickets; comfortable/compact rows | any member | saved views | Private to you |
+| Single sign-on | `/people/sso`, `/sso`, `/api/auth/sso/callback` | `users:configure` | `identity.sso_*` | OpenID Connect with PKCE; a domain must be proved by DNS before anyone can use it; can be required; owners keep password access |
+| Offline inspections | `/offline`, `/api/offline/*` | own inspections | inspections, findings, attachments | Opens without a connection; each inspection and photo is counted once; if someone else finished it first, theirs stands |
+| Campaigns | `/campaigns`, `/campaigns/new`, `/campaigns/[id]`, `/campaigns/[id]/branch/[branch]` | `marketing:*` | campaigns, campaign branches | Approved by someone else; branches opt in or decline; local changes need approval; results per branch |
+| Industry tools | `/industry` and `food`, `jobs`, `printers`, `returns`, `notices`, `batches` | `industry:*` | temperature checks, jobs, printers, returns, notices, batches | A reading outside its range needs an action and raises a task; recalls track every branch's answer; print needs approved artwork |
+| Time clock | `/time` (mine, team, staff numbers, my pay), `/api/v1/devices/punches` | any member; `people:approve` for the team | time entries, staff numbers | One open entry at a time; nobody approves their own time; terminal punches count once |
+| Payroll | `/payroll`, `/payroll/[id]` | `people:sensitive` | pay rates, pay runs, lines, adjustments | Stops at gross pay; the preparer can't approve; a day is never paid twice; paid time is locked |
+| Quotes and supplier invoices | `/purchasing/quotes/new`, `/purchasing/quotes/[id]`, `/purchasing?tab=invoices` | `purchasing:*` | quotes, supplier invoices | Suppliers never see each other's prices; an invoice is checked against what was ordered |
 | Platform admin | `/platform`, `/platform/companies`, `/platform/companies/[id]`, `/platform/invoices`, `/platform/plans` | platform staff | all (service access) | Suspend/reactivate with a recorded reason; versioned plans; mark invoices paid; every action audited under the operator's id |
 
 ## Not built
-Single sign-on; a card payment gateway; offline inspection capture; portal features beyond order acknowledgement and assigned work (supplier invoices, quotes, uploads); studio form layouts, conditional fields and automation on status changes; report builder datasets beyond branches, tasks, tickets, inspections and purchase requests, joins and charts; campaign management; payroll and biometric attendance; industry modules beyond the opening templates; Spanish beyond menus, shell, sign-in and the command centre. See `docs/release-plan.md`.
+See "What isn't built, and why" in the README.
 
 ## Design acceptance flows
 | # | Flow | Covered by |
@@ -53,3 +60,8 @@ Single sign-on; a card payment gateway; offline inspection capture; portal featu
 | 5 | Subscription change → limit validation → billing confirmation | `tests/e2e/05-billing.mjs` |
 | 7 | Franchise enquiry → pipeline → approval → agreement → active partner | `tests/e2e/09-franchise.mjs` |
 | 6 | Branch closure → outstanding-work review → access removal | `tests/e2e/08-closure.mjs` |
+| 8 | Card payment, single sign-on, offline inspection | `tests/e2e/18-card-payments.mjs`, `19-single-sign-on.mjs`, `21-offline.mjs` |
+| 9 | Portal trade, campaigns, industry tools | `tests/e2e/24-portal-trade.mjs`, `25-campaigns.mjs`, `26-industry.mjs` |
+| 10 | Time clock → approval → pay run → export | `tests/e2e/27-payroll.mjs` |
+| 11 | Checklist → review → sent back → approved | `tests/e2e/28-checklists.mjs` |
+| 12 | Every screen in Spanish | `tests/e2e/15-language.mjs`, `lib/i18n.test.ts` |

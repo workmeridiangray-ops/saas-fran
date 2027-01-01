@@ -5,7 +5,9 @@ Accounts and security (email confirmation, lockout, two-factor, reset, sessions)
 
 ## Needed before taking paying customers (not code in this repo)
 - Outbound email provider (`SMTP_URL`).
-- Payment collection: a gateway behind `BillingProvider`, or run on invoices and bank transfer.
+- Payment collection: your Stripe keys and one test-mode payment, or run on invoices and bank transfer.
+- One sign-in with a real identity provider before offering single sign-on to a customer.
+- A native speaker's review of the Spanish, if you sell to Spanish-speaking customers.
 - Hosting, a domain with HTTPS, monitoring on `/api/health`, and the daily scheduler job.
 - Privacy policy, terms and a data-processing agreement reviewed by a lawyer; these are not provided.
 - A restore drill and an external security review before sensitive data goes in.
@@ -13,11 +15,14 @@ Accounts and security (email confirmation, lockout, two-factor, reset, sessions)
 ## Built since the first release
 Franchise applicant pipeline, territories, agreements, fees, renewals and ownership transfer, with a public enquiry form; opening projects with industry templates and a launch gate; stock ledger; region and brand scoping across every record; ticket SLAs and escalation; API keys, a read API and signed webhooks with a delivery log; saved table views and density; scheduled reports and export history; rosters and leave; form input preserved after an error, and a warning before leaving unsaved edits; the configuration studio (custom fields on branches, tasks and tickets, renamable terminology); a custom report builder with saved reports, CSV download and scheduled email; supplier, contractor and auditor portals; company-defined record types with status flows; Spanish for menus, the shell, sign-in and the command centre.
 
-## Still not built
-Single sign-on; a card gateway; offline inspection capture; portal features beyond order acknowledgement and assigned work (supplier invoices, quotes, uploads); studio form layouts, conditional fields and automation on status changes (fields, terminology and record types are built); report builder beyond branches, tasks and tickets, joins and charts, and scheduling saved custom reports; campaigns; industry modules beyond the opening templates; Spanish on every screen and in emails (menus, shell, sign-in and the command centre are done); payroll and biometrics.
+## Built since then
+Card payment through Stripe; single sign-on (OpenID Connect); offline inspections; studio sections, conditional fields, status automation and record links; reports over eleven areas and your own record types, with grouping and charts; supplier invoices, delivery dates, quotes and files in the portal; campaigns; industry tools (food safety, print jobs, printers, returns, product notices, training batches, service jobs); time clock and payroll up to gross pay; Spanish on every screen, message and email.
+
+## Not built
+The list and the reasons are in the README under "What isn't built, and why". In short: payroll tax and payslips, biometrics, SAML, and the separate products below.
 
 ## Separately priced extensions
-Industry modules (print production, restaurant food-safety, education, retail, service jobs); offline inspection capture; e-signature and legal-document generation; payroll, biometric attendance and recruitment; video hosting and proctored exams; advertising and social publishing; a full customer CRM.
+E-signature and legal-document generation; statutory payroll per country and recruitment; video hosting and proctored exams; advertising and social publishing; a full customer CRM.
 
 ## Not planned (distinct products)
 Restaurant POS, school ERP, print-production software, retail billing, marketplace payouts, stored-value wallets, automated royalty collection.

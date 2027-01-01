@@ -99,3 +99,5 @@ export function totp(secret, at = Date.now()) {
 export const fetchIn = (page, path) => page.evaluate(async (p) => {
   const r = await fetch(p); return { status: r.status, url: r.url, ct: r.headers.get("content-type"), text: await r.text() };
 }, path);
+/** Waits for something that becomes true shortly, such as a form being filled back in after an error. */
+export async function until(check, what, ms = 8000) { const end = Date.now() + ms; while (!(await check())) { if (Date.now() > end) throw new Error(what); await new Promise((r) => setTimeout(r, 50)); } }

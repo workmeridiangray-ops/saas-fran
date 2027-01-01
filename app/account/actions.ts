@@ -4,6 +4,7 @@ import { fail, run, str } from "@/lib/flash";
 import { hashPassword, newRecoveryCodes, passwordProblem, sha256, verifyPassword } from "@/lib/auth/password";
 import { newSecret, verifyTotp } from "@/lib/auth/totp";
 import { requireUser } from "@/lib/auth/session";
+import { getLocale, trMessage } from "@/lib/t";
 import { revalidatePath } from "next/cache";
 
 export async function updateProfile(f: FormData) {
@@ -37,10 +38,10 @@ export async function beginTotp() {
 
 export type TotpState = { error?: string; codes?: string[] };
 export async function confirmTotp(_prev: TotpState, f: FormData): Promise<TotpState> {
-  const u = await requireUser(); const code = str(f, "code").replace(/\s/g, "");
+  const u = await requireUser(); const code = str(f, "code").replace(/\s/g, ""), locale = await getLocale();
   return asService(async (db) => {
     const row = await db.one<{ totp_secret: string | null }>("select totp_secret from identity.users where id = $1", [u.id]);
-    if (!row?.totp_secret || !verifyTotp(row.totp_secret, code)) return { error: "That code isn't right. Check the time on your phone and try the next code." };
+    if (!row?.totp_secret || !verifyTotp(row.totp_secret, code)) return { error: trMessage("That code isn't right. Check the time on your phone and try the next code.", locale) };
     const codes = newRecoveryCodes();
     await db.q("update identity.users set totp_enabled = true, recovery_code_hashes = $2 where id = $1", [u.id, codes.map((c) => sha256(c.toLowerCase()))]);
     return { codes };

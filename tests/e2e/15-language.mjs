@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { BASE, expect, newUser, open, ownerWithCompany, q, signIn, step, uniq, summary } from "./helpers.mjs";
+import { BASE, expect, newUser, open, q, signIn, signUpAndIn, step, uniq, summary } from "./helpers.mjs";
 
 console.log("Language: the whole app in Spanish");
 const { browser, page, errors } = await open();
@@ -13,7 +13,8 @@ await step("choosing Español translates the sign-in page and sets the page lang
 await step("the choice survives a reload", async () => { await page.reload(); await page.getByRole("button", { name: "Iniciar sesión" }).waitFor(); });
 await step("after sign-in the menu and command centre are in Spanish", async () => {
   await page.getByRole("button", { name: "English" }).click(); await page.getByRole("button", { name: "Sign in" }).waitFor();   // the helper signs up using English labels
-  await ownerWithCompany(page, uniq("langowner"), "Lia Owner", `Lang Co ${Date.now()}`);
+  await signUpAndIn(page, uniq("langowner"), "Lia Owner"); await page.waitForURL(/onboarding/); await page.context().addCookies([{ name: "nm_lang", value: "es", url: BASE }]); await page.reload();
+  await page.getByLabel("Nombre de la empresa").fill(`Lang Co ${Date.now()}`); await page.getByRole("button", { name: "Crear espacio de trabajo" }).click(); await page.waitForURL((u) => u.pathname === "/");
   await page.getByRole("button", { name: "Español" }).first().click(); await page.waitForLoadState("networkidle");
   await page.goto(BASE + "/"); await page.getByRole("heading", { name: "Centro de mando" }).waitFor();
   const nav = page.getByRole("navigation", { name: "Principal" }); await nav.getByRole("link", { name: "Sucursales" }).waitFor(); await nav.getByRole("link", { name: "Aprobaciones" }).waitFor(); await nav.getByText("Operaciones").waitFor();
@@ -33,6 +34,9 @@ await step("every page reads in Spanish, with no English left over", async () =>
     for (const l of links) if (!/week=|month=|sort=/.test(l)) queue.push(l);
   }
   expect(seen.size > 60, `only ${seen.size} pages were reached`); expect(bad.length === 0, `${bad.length} English texts:\n   ${bad.slice(0, 400).join("\n   ")}`);
+});
+await step("starter checklists, inspection and rules are written in the owner's language", async () => {
+  await page.goto(BASE + "/inspections?tab=templates"); await page.getByText("Inspección general de sucursal").waitFor(); await page.goto(BASE + "/approvals?tab=rules"); await page.getByText("Compras grandes (más de 5.000)").waitFor();
 });
 await step("results and refusals are in Spanish", async () => {
   await page.goto(BASE + "/branches/new"); await page.getByLabel("Nombre de la sucursal").fill("Centro"); await page.getByLabel("Código").fill("C1"); await page.getByRole("button", { name: "Añadir sucursal" }).click(); await page.getByText("Sucursal añadida.").waitFor();

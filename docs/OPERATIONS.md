@@ -3,8 +3,8 @@
 ## What you need
 - Postgres 16 (managed or self-hosted) and a place to run one Node 22 container.
 - An SMTP account for email (sign-up confirmation, password reset, invitations). Without `SMTP_URL`, emails are only written to `identity.outbox` and **nobody receives them**: fine for a demo, not for customers.
-- A scheduler that can call one URL daily.
-- Optionally, a payment gateway. Not included; see "Payments" below.
+- A scheduler that can call one URL every minute and one daily.
+- Optionally, a Stripe account for card payments; see "Payments" below.
 
 ## Configuration (environment)
 | Variable | Required | Meaning |
@@ -16,6 +16,8 @@
 | `MAIL_FROM` | no | Sender shown on email. |
 | `RETENTION_DAYS` | no | Days a closed company stays before deletion. Default 90, minimum 30. |
 | `BILLING_INSTRUCTIONS` | no | Text shown with unpaid invoices (bank details). |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | for cards | Both are needed for "Pay by card" to appear. |
+| `STRIPE_API_BASE`, `DNS_SERVER` | **never in production** | Point payments and domain checks at test stand-ins. Leave unset. |
 | `WEBHOOK_ALLOW_PRIVATE` | **never in production** | Set to `1` only in automated tests, to let webhooks reach `http://127.0.0.1`. Leaving it on lets customers point webhooks at your internal network. |
 
 ## Deploy
@@ -46,9 +48,47 @@ curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/ren
 It is safe to run repeatedly. It: invoices subscriptions whose period ended; applies scheduled plan changes; marks unpaid companies past-due, then read-only after 7 days; escalates late tickets and tasks; releases lapsed territory reservations, activates and expires agreements and sends renewal reminders; emails due scheduled reports; delivers webhooks; deletes companies past their retention period. If it stops running, nobody is invoiced and nobody is suspended.
 
 ## Payments
-Invoices are issued automatically at the plan's price. The shipped billing provider is **manual**: customers pay by bank transfer (or any off-platform method) and a billing admin presses **Mark paid** in `/platform/invoices`, which reactivates the company. There is no card gateway in this repository. To add one, implement `BillingProvider` (`lib/billing/provider.ts`), show its checkout link on the billing page, and call `select app.mark_invoice_paid('<invoice id>')` from a **signature-verified** webhook. Do not mark invoices paid from an unauthenticated request.
+Invoices are issued automatically at the plan's price. Without Stripe keys, customers pay by bank transfer and a billing admin presses **Mark paid** in `/platform/invoices`, which reactivates the company.
+
+**Turning on cards (Stripe):**
+1. Set `STRIPE_SECRET_KEY` (start with a `sk_test_` key).
+2. In Stripe, add a webhook to `$APP_URL/api/webhooks/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `checkout.session.expired`. Put its signing secret in `STRIPE_WEBHOOK_SECRET` and restart.
+3. Pay one invoice with a Stripe test card. It should turn to Paid by itself. Then switch to live keys and the live webhook's own secret.
+
+Card details never reach this app: customers pay on Stripe's page. An invoice is marked paid only by a signed message from Stripe whose amount and currency match. Currencies without cents (such as JPY) can't be paid by card.
+
+**Check these by hand.** The log line `[billing] checkout ...: mismatch` means the amount didn't match the invoice; `duplicate` means an invoice that was already paid was paid again. In both cases Stripe holds money that the app didn't apply, so refund it in Stripe. Refunds and disputes made in Stripe are not written back to the invoice.
 
 Franchise royalties are a different ledger (`statements`, `partner_payments`). The platform never collects them; partners' payments are recorded by the brand.
+
+## Single sign-on
+A customer sets this up under **People → Single sign-on**; you have nothing to configure except a correct `APP_URL`.
+1. They create a web application (OpenID Connect) in their provider with the redirect address shown on the page, then enter the issuer address, client ID and client secret.
+2. They add their email domain, publish the DNS TXT record shown, and press Check. Until a domain is proved, nobody can sign in this way.
+3. They choose Allowed or Required, and whether new people are added with a role or refused unless invited.
+
+When it's required, company owners can still use a password, so a broken provider can't lock everyone out. SAML isn't supported.
+
+## Offline inspections
+Inspectors open `/offline` once while connected and save their inspections. The page then opens without a connection (it needs HTTPS). Answers and photos stay in that browser until they sync, so clearing its data before syncing loses them. If someone else finished the same inspection first, theirs stands and the device says so.
+
+## Devices
+Create an API key with **Send device data** under Integrations. Send `Authorization: Bearer <key>`; the limit is 120 requests a minute per key.
+```bash
+curl -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" "$APP_URL/api/v1/devices/punches" \
+  -d '{"punches":[{"id":"t1-000123","branch":"HB1","staff":"1042","at":"2026-03-01T09:00:00Z","direction":"in"}]}'
+```
+```bash
+curl -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" "$APP_URL/api/v1/devices/printers" \
+  -d '{"branch":"HB1","name":"Front desk","status":"warning","toner":12,"paper":40}'
+```
+`direction` can be `in`, `out` or `toggle`. Each punch `id` counts once, so a terminal can safely resend. Printers must first be added in the app. Never send fingerprints, faces or templates made from them.
+
+## Payroll
+Pay runs stop at **gross** pay: hours, overtime, paid leave, salary and adjustments. No tax, contributions or payslips. The person who prepares a run can't approve it, and time in an approved run is locked. Check the overtime rule in the pay settings against local law. The CSV on an approved run is what your payroll provider needs.
+
+## Languages
+English and Spanish. People choose under the sign-in form or in the sidebar, and emails follow their choice. The text lives in `lib/i18n-es*.ts`; `npm test` fails if any screen text or message has no Spanish. Pages that people outside the company see, such as the franchise enquiry form, have the same switch.
 
 ## Backups and recovery
 ```bash
@@ -60,11 +100,11 @@ Uploaded files live in the database, so a database backup covers them. **Test a 
 ## Monitoring
 - `GET /api/health` returns 200 when the app can reach the database, 503 otherwise. Point an uptime monitor at it.
 - Logs go to stdout. Database errors that aren't user mistakes are logged as `[db]`; failed mail as `[mail]`.
-- Watch: failed cron runs, `identity.outbox` rows with `sent_at is null` for more than a few minutes, and open invoices past due.
+- Watch: `[billing]` lines (a payment that needs you), failed cron runs, `identity.outbox` rows with `sent_at is null` for more than a few minutes, and open invoices past due.
 
 ## Data lifecycle
 - **Close**: an owner presses *Start closure* (Plan & billing). The workspace stays readable and exportable (JSON export of every table, CSV reports).
-- **Delete**: after `RETENTION_DAYS` the daily job deletes the company's data. SaaS invoices are copied to `retained_invoices` first; the audit log (field names only) is kept.
+- **Delete**: after `RETENTION_DAYS` the daily job deletes the company's data, in every table. SaaS invoices are copied to `retained_invoices` first; the audit log (field names only) is kept.
 - **Export on request**: the owner can download everything at any time, including while suspended.
 - Individual people's accounts (`identity.users`) are separate from companies; deleting a person on request is a manual operator task: remove their memberships, anonymise their profile, delete the user row.
 

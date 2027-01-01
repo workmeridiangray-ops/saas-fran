@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { asUser, friendly } from "@/lib/db";
 import { UserError } from "@/lib/flash";
-import { deviceCtx } from "@/lib/offline/api";
+import { deviceCtx, refuse } from "@/lib/offline/api";
 import { completeAs } from "@/lib/inspections-complete";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +18,11 @@ export async function POST(req: Request) {
   const ctx = await deviceCtx(req); if (ctx instanceof NextResponse) return ctx;
   const b = (await req.json().catch(() => null)) as { id?: string; company?: string; clientKey?: string; performedAt?: string; answers?: object; comments?: object } | null;
   const at = new Date(b?.performedAt ?? "");
-  if (!b || !UUID.test(b.id ?? "") || !UUID.test(b.clientKey ?? "") || Number.isNaN(at.getTime()) || typeof b.answers !== "object" || !b.answers) return NextResponse.json({ error: "That inspection can't be read." }, { status: 422 });
-  if (b.company !== ctx.companyId) return NextResponse.json({ error: "This inspection belongs to another company. Switch to it, then sync." }, { status: 412 });
+  if (!b || !UUID.test(b.id ?? "") || !UUID.test(b.clientKey ?? "") || Number.isNaN(at.getTime()) || typeof b.answers !== "object" || !b.answers) return refuse("That inspection can't be read.", 422);
+  if (b.company !== ctx.companyId) return refuse("This inspection belongs to another company. Switch to it, then sync.", 412);
   try {
     const r = await asUser(ctx.user.id, (db) => completeAs(db, { userId: ctx.user.id, companyId: ctx.companyId, mayApprove: ctx.has("approve", "inspections") }, b.id!, { answers: b.answers as Record<string, unknown>, comments: (b.comments ?? {}) as Record<string, unknown> },
       { clientKey: b.clientKey!, performedAt: at > new Date() ? new Date() : at }));       // a device clock running fast can't date work in the future
     return NextResponse.json(r, { status: r.kind === "conflict" ? 409 : 200 });
-  } catch (e) { return NextResponse.json({ error: e instanceof UserError ? e.message : friendly(e) }, { status: 422 }); }
+  } catch (e) { return refuse(e instanceof UserError ? e.message : friendly(e), 422); }
 }

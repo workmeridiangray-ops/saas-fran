@@ -53,7 +53,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
         <thead><tr><Th>{tr("Person")}</Th><Th>{tr("Role")}</Th><Th>{tr("Scope")}</Th><Th num>{tr("Approval limit")}</Th><Th>{tr("Status")}</Th><Th><span className="sr-only">{tr("Edit")}</span></Th></tr></thead>
         <tbody>{d.members.map((m) => (
           <tr key={m.id}><Td><span className="font-medium">{m.name || m.email}</span><span className="block text-xs text-muted">{m.email}</span></Td>
-            <Td>{m.role ?? <span className="text-muted">{tr("No role")}</span>}</Td>
+            <Td>{tr(m.role) ?? <span className="text-muted">{tr("No role")}</span>}</Td>
             <Td>{scopeText(m)}</Td>
             <Td num>{m.limit === null ? "—" : (Number(m.limit) / 100).toLocaleString("en", { style: "currency", currency: ctx.company.currency })}</Td>
             <Td><Status tone={m.status === "active" ? "ok" : m.status === "invited" ? "info" : "warn"}>{m.status === "active" ? tr("Active") : m.status === "invited" ? tr("Invited") : tr("Suspended")}</Status></Td>

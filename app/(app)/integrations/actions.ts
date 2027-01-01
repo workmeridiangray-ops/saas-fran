@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { asUser } from "@/lib/db";
 import { friendly } from "@/lib/db";
+import { getLocale, trIn, trMessage } from "@/lib/t";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
 import { EVENTS, SCOPES } from "@/lib/integrations/events";
@@ -10,24 +11,24 @@ import { assertPublicHost, newApiKey } from "@/lib/integrations/security";
 export type Once = { error?: string; secret?: string; label?: string };
 
 export async function createKey(_p: Once, f: FormData): Promise<Once> {
-  const ctx = await requireCtx();
+  const ctx = await requireCtx(), locale = await getLocale();
   try {
-    const name = str(f, "name"); if (name.length < 2) return { error: "Give the key a name so you can recognise it later." };
-    const scopes = SCOPES.map(([s]) => s).filter((s) => f.get(s) === "on"); if (scopes.length === 0) return { error: "Choose what the key may do." };
+    const name = str(f, "name"); if (name.length < 2) return { error: trMessage("Give the key a name so you can recognise it later.", locale) };
+    const scopes = SCOPES.map(([s]) => s).filter((s) => f.get(s) === "on"); if (scopes.length === 0) return { error: trMessage("Choose what the key may do.", locale) };
     const k = newApiKey();
     await asUser(ctx.user.id, (db) => db.q("insert into api_keys(company_id, name, prefix, key_hash, scopes, created_by) values ($1,$2,$3,$4,$5,$6)", [ctx.companyId, name, k.prefix, k.hash, scopes, ctx.user.id]));
-    return { secret: k.raw, label: "API key" };
-  } catch (e) { return { error: friendly(e) }; }
+    return { secret: k.raw, label: trIn(locale, "API key") };
+  } catch (e) { return { error: trMessage(friendly(e), locale) }; }
 }
 export async function createHook(_p: Once, f: FormData): Promise<Once> {
-  const ctx = await requireCtx();
+  const ctx = await requireCtx(), locale = await getLocale();
   try {
-    const url = str(f, "url"); const events = EVENTS.map((e) => e.id).filter((e) => f.get(e) === "on"); if (events.length === 0) return { error: "Choose at least one event to send." };
-    try { await assertPublicHost(url); } catch (e) { return { error: (e as Error).message }; }
+    const url = str(f, "url"); const events = EVENTS.map((e) => e.id).filter((e) => f.get(e) === "on"); if (events.length === 0) return { error: trMessage("Choose at least one event to send.", locale) };
+    try { await assertPublicHost(url); } catch (e) { return { error: trMessage((e as Error).message, locale) }; }
     const secret = `whsec_${randomBytes(24).toString("base64url")}`;
     await asUser(ctx.user.id, (db) => db.q("insert into webhook_endpoints(company_id, url, secret, events, created_by) values ($1,$2,$3,$4,$5)", [ctx.companyId, url, secret, events, ctx.user.id]));
-    return { secret, label: "signing secret" };
-  } catch (e) { return { error: friendly(e) }; }
+    return { secret, label: trIn(locale, "signing secret") };
+  } catch (e) { return { error: trMessage(friendly(e), locale) }; }
 }
 export async function revokeKey(f: FormData) {
   const ctx = await requireCtx(); const id = uuid(f, "id");

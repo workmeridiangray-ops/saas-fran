@@ -1,4 +1,4 @@
-import { BASE, addBranch, expect, fetchIn, inviteAndJoin, open, ownerWithCompany, q, step, summary, uniq } from "./helpers.mjs";
+import { until, BASE, addBranch, expect, fetchIn, inviteAndJoin, open, ownerWithCompany, q, step, summary, uniq } from "./helpers.mjs";
 
 console.log("Time clock and payroll: clock in and out, corrections, approval, terminal punches, rates, pay run, export");
 const { browser, page: p, errors } = await open(); const CO = `Pay Co ${Date.now()}`; let emp, acc, cid, run; const e1 = uniq("payemp");
@@ -24,7 +24,7 @@ await step("a terminal sends punches by staff number; a problem is shown, a rese
   await p.goto(BASE + "/time?tab=team"); await see(p, "Nobody active has that staff number"); await click(p, "Clear Staff number 404".replace("Staff number ", "")); await see(p, "Cleared.");
 }, p);
 await step("the owner approves the time; one entry is refused with a reason the employee sees", async () => {
-  await p.goto(BASE + "/time?tab=team"); const boxes = p.getByRole("checkbox", { name: /Eli Employee/ }); expect(await boxes.count() === 3, `${await boxes.count()} entries`); await boxes.first().check(); await click(p, "Refuse ticked"); await see(p, /say why the time is refused/i); await boxes.first().check(); await p.getByLabel("Note about the time").fill("Only a test"); await click(p, "Refuse ticked"); await see(p, "Refused. The person has been told.");
+  await p.goto(BASE + "/time?tab=team"); const boxes = p.getByRole("checkbox", { name: /Eli Employee/ }); expect(await boxes.count() === 3, `${await boxes.count()} entries`); await boxes.first().check(); await click(p, "Refuse ticked"); await see(p, /say why the time is refused/i); await until(() => boxes.first().isChecked(), "the ticked entry was forgotten after the error"); await p.getByLabel("Note about the time").fill("Only a test"); await click(p, "Refuse ticked"); await see(p, "Refused. The person has been told.");
   for (const b of await p.getByRole("checkbox", { name: /Eli Employee/ }).all()) await b.check(); await click(p, "Approve ticked"); await see(p, "Approved."); await emp.goto(BASE + "/time"); await see(emp, "Only a test");
 }, p);
 await step("the accountant sets a rate, but not their own", async () => {
