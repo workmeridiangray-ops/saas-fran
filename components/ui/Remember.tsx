@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 /**
@@ -24,7 +24,8 @@ let entered: EventTarget | null = null;
 export function Remember() {
   const path = usePathname(); const search = useSearchParams().toString();
   // Runs on every navigation, not just the first load: a failed save comes back as a client-side transition.
-  useEffect(() => {
+  // Before the page is painted, so nobody meets a form that is still blank and submits it that way.
+  useLayoutEffect(() => {
     if (!new URLSearchParams(search).has("err")) {
       // A clean page: drop anything left over for the forms on it.
       try { [...document.forms].filter(isWorkForm).forEach((f) => sessionStorage.removeItem(sig(f))); } catch { /* ignore */ }
@@ -50,8 +51,11 @@ export function Remember() {
       } catch { /* storage unavailable: forms simply start empty */ }
     };
     const timer = setInterval(() => { apply(); if (++ticks > 30) { clearInterval(timer); done.forEach((k) => { try { sessionStorage.removeItem(k); } catch { /* ignore */ } }); } }, 100);
-    apply();
-    return () => clearInterval(timer);
+    const arrivals = new MutationObserver((ms) => { if (ms.some((m) => [...m.addedNodes].some((n) => n instanceof Element && (n.matches("form, form *") || n.querySelector("form"))))) apply(); });
+    const settled = () => queueMicrotask(apply); document.addEventListener("reset", settled, true);
+    arrivals.observe(document.body, { childList: true, subtree: true }); apply();
+    const stop = setTimeout(() => { arrivals.disconnect(); document.removeEventListener("reset", settled, true); }, 3200);
+    return () => { clearInterval(timer); clearTimeout(stop); arrivals.disconnect(); document.removeEventListener("reset", settled, true); };
   }, [path, search]);
 
   useEffect(() => {

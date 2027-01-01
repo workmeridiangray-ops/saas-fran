@@ -11,7 +11,7 @@ import { SignedXml } from "xml-crypto";
 
 const pair = () => { const d = mkdtempSync(join(tmpdir(), "idp-")); execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", `${d}/k`, "-out", `${d}/c`, "-days", "60", "-subj", "/CN=Fake IdP"], { stdio: "ignore" }); const r = { key: readFileSync(`${d}/k`, "utf8"), cert: readFileSync(`${d}/c`, "utf8") }; rmSync(d, { recursive: true }); return r; };
 export function startFakeSaml({ port = 3203, acs, audience }) {
-  const base = `http://localhost:${port}`, entity = `${base}/entity`, good = pair(), rogue = pair(), ctl = { who: "", spoil: null, last: null };
+  const base = `http://localhost:${port}`, entity = `${base}/entity/${Date.now()}`, good = pair(), rogue = pair(), ctl = { who: "", spoil: null, last: null };
   const t = (s) => new Date(Date.now() + s * 1000).toISOString(), id = () => "_" + randomBytes(12).toString("hex");
   const answer = (req) => {
     const sp = ctl.spoil, end = t(sp === "expired" ? -600 : 300), inR = req ? ` InResponseTo="${sp === "request" ? "_other" : req}"` : "", iss = `<saml:Issuer xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">${entity}</saml:Issuer>`;
