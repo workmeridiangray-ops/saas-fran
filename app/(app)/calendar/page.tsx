@@ -23,6 +23,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
     ...part(has("inspections"), "select i.scheduled_for::date, 'Inspection', p.name, i.branch_id, '/inspections/' || i.id, i.status = 'completed' from inspections i join inspection_templates p on p.id = i.template_id where i.company_id = $1 and i.scheduled_for is not null"),
     ...part(has("inspections"), "select c.due_at::date, 'Corrective action', c.description, c.branch_id, '/inspections?tab=actions', c.status = 'verified' from corrective_actions c where c.company_id = $1"),
     ...part(has("assets"), "select l.expires_on, 'Licence expires', l.name, l.branch_id, '/assets?tab=licences', false from licences l where l.company_id = $1"),
+    ...part(has("assets"), "select p.next_due, 'Service due', p.title || ': ' || a.name, a.branch_id, '/assets/' || a.id, false from asset_plans p join assets a on a.id = p.asset_id where p.company_id = $1 and p.active"),
+    ...part(has("training"), "select (s.starts_at at time zone coalesce(b.timezone, $5))::date, 'Training session', s.title, s.branch_id, '/training/sessions/' || s.id, s.status = 'held' from training_sessions s left join branches b on b.id = s.branch_id where s.company_id = $1 and s.status <> 'cancelled'"),
     ...part(has("marketing"), "select c.starts_on, 'Campaign starts', c.name, null::uuid, '/campaigns/' || c.id, false from campaigns c where c.company_id = $1 and c.status in ('approved', 'closed')"),
     ...part(has("projects"), "select p.target_launch, 'Opening', p.name, p.branch_id, '/projects/' || p.id, p.launched_at is not null from projects p where p.company_id = $1 and p.target_launch is not null")];
   const d = await asUser(ctx.user.id, async (db) => ({

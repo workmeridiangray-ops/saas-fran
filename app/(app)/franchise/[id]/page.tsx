@@ -30,7 +30,7 @@ export default async function ApplicantPage({ params, searchParams }: { params: 
   const closed = ["approved", "rejected", "withdrawn"].includes(a.stage); const canEdit = ctx.has("edit", "franchise"); const canApprove = ctx.has("approve", "franchise");
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/franchise" className="text-brand">{tr("Franchise")}</Link> / {a.name}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/franchise" className="text-brand underline">{tr("Franchise")}</Link> / {a.name}</nav>
       <PageHeader title={a.name} description={[a.email, a.phone, tr("via {0}", a.source)].filter(Boolean).join(" · ")} actions={<Status tone={a.stage === "approved" ? "ok" : a.stage === "rejected" ? "danger" : "info"}>{tr(STAGE_LABEL[a.stage])}</Status>} />
       <Flash ok={ok} err={err} />
       {a.stage === "approved" && <div className="mb-2 max-w-prose"><Alert tone="ok" title={tr("Approved: an approved partner, not yet active")}>{tr("They become an active partner when their agreement is signed and starts.")}{d.agreement && <> <Link className="font-medium underline" href={`/franchise/agreements/${d.agreement.id}`}>{tr("Open {0}", d.agreement.number)}</Link>.</>}</Alert></div>}

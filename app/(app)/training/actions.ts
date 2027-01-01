@@ -2,6 +2,7 @@
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
+import { zonedToIso } from "@/lib/format";
 import { attemptsLeft, expiryFrom, gradeQuiz, type Question } from "@/lib/rules/training";
 
 /** Quiz format, one question per block, blank line between:  Question? / * correct option / other option */
@@ -54,4 +55,43 @@ export async function takeQuiz(f: FormData) {
         [e!.id, r.score, r.passed ? "passed" : "failed", r.passed ? now : null, r.passed ? expiryFrom(now, c!.validity_days) : null]);
     });
   });
+}
+const ids = (f: FormData, k: string) => [...new Set(f.getAll(k).map(String).filter((u) => /^[0-9a-f-]{36}$/i.test(u)))];
+export async function createPath(f: FormData) {
+  const ctx = await requireCtx();
+  return run("/training/paths", "/training/paths", "Learning path created.", async () => {
+    const title = str(f, "title"); if (title.length < 3) fail("Give the path a title.");
+    // Courses are chosen in numbered lists: the first list is the first course.
+    const courses = [...f.keys()].filter((k) => /^course:\d+$/.test(k)).sort((a, b) => Number(a.slice(7)) - Number(b.slice(7))).map((k) => str(f, k)).filter(Boolean);
+    if (courses.length < 2) fail("Choose at least two courses."); if (new Set(courses).size !== courses.length) fail("Each course can be on the path once.");
+    return asUser(ctx.user.id, async (db) => {
+      const id = (await db.one<{ id: string }>("insert into learning_paths(company_id, title, description) values ($1,$2,$3) returning id", [ctx.companyId, title, str(f, "description")]))!.id;
+      for (const [i, c] of courses.entries()) await db.q("insert into path_courses(path_id, course_id, company_id, position) values ($1,$2,$3,$4)", [id, c, ctx.companyId, i + 1]);
+      return `/training/paths/${id}`;
+    });
+  });
+}
+export async function assignPath(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "path_id"), users = ids(f, "user_ids"), at = `/training/paths/${id}`;
+  return run(at, at, `Assigned to ${users.length} ${users.length === 1 ? "person" : "people"}.`, async () => { if (!users.length) fail("Choose at least one person."); await asUser(ctx.user.id, (db) => db.q("select public.assign_path($1, $2)", [id, users])); });
+}
+export async function planSession(f: FormData) {
+  const ctx = await requireCtx();
+  return run("/training/sessions/new", "/training/sessions", "Session planned. Everyone invited has been told.", async () => {
+    const title = str(f, "title"), at = str(f, "starts"), minutes = Number(str(f, "minutes") || "60"), branch = str(f, "branch_id") || null, course = str(f, "course_id") || null, users = ids(f, "user_ids"), completes = f.get("completes") === "on";
+    if (title.length < 3) fail("Give the session a title."); if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at)) fail("Choose when it starts."); if (!(Number.isInteger(minutes) && minutes >= 5 && minutes <= 1440)) fail("A session lasts between 5 minutes and a day.");
+    if (completes && !course) fail("Choose the course that attending completes."); if (!users.length) fail("Choose at least one person.");
+    return asUser(ctx.user.id, async (db) => {
+      const tz = branch ? (await db.one<{ timezone: string }>("select timezone from branches where id = $1", [branch]))?.timezone ?? ctx.company.timezone : ctx.company.timezone;
+      return `/training/sessions/${(await db.one<{ id: string }>("select public.plan_session($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) id", [ctx.companyId, course, branch, title, zonedToIso(at, tz), minutes, str(f, "place"), str(f, "trainer"), completes, users]))!.id}`;
+    });
+  });
+}
+export async function saveAttendance(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id"), at = `/training/sessions/${id}`;
+  return run(at, at, "Attendance recorded.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.mark_attendance($1, $2)", [id, ids(f, "came")])); });
+}
+export async function cancelSession(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id"), at = `/training/sessions/${id}`;
+  return run(at, at, "Session cancelled. Everyone invited has been told.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.cancel_session($1)", [id])); });
 }

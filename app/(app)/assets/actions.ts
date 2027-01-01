@@ -34,3 +34,40 @@ export async function renewLicence(f: FormData) {
     await asUser(ctx.user.id, (db) => db.q("update licences set expires_on = $2 where id = $1", [id, exp]));
   });
 }
+const day = (f: FormData, k: string) => { const v = str(f, k); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null; };
+export async function addPlan(f: FormData) {
+  const ctx = await requireCtx(); const asset = uuid(f, "asset_id"), at = `/assets/${asset}`;
+  return run(at, at, "Service schedule added.", async () => {
+    const title = str(f, "title"), every = Number(str(f, "every")), next = day(f, "next_due"); if (title.length < 2) fail("Say what has to be done."); if (!(Number.isInteger(every) && every >= 1 && every <= 3650)) fail("Enter how many days between services."); if (!next) fail("Choose when it's next due.");
+    await asUser(ctx.user.id, (db) => db.q("insert into asset_plans(company_id, asset_id, title, every_days, next_due) values ($1,$2,$3,$4,$5)", [ctx.companyId, asset, title, every, next]));
+  });
+}
+export async function stopPlan(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id"), at = `/assets/${uuid(f, "asset_id")}`;
+  return run(at, at, "Service schedule stopped.", async () => { if (!(await asUser(ctx.user.id, (db) => db.q("update asset_plans set active = false where id = $1 and active returning id", [id]))).length) fail("That schedule was already stopped."); });
+}
+export async function openJob(f: FormData) {
+  const ctx = await requireCtx(); const asset = uuid(f, "asset_id"), at = `/assets/${asset}`;
+  return run(at, at, "Job opened.", async () => {
+    const title = str(f, "title"); if (title.length < 2) fail("Say what is wrong or what has to be done.");
+    await asUser(ctx.user.id, async (db) => {
+      await db.q("insert into asset_jobs(company_id, asset_id, kind, title, details, contractor, assignee_id, due_on, opened_by) values ($1,$2,'repair',$3,$4,$5,$6,$7,$8)", [ctx.companyId, asset, title, str(f, "details"), str(f, "contractor") || null, str(f, "assignee_id") || null, day(f, "due_on"), ctx.user.id]);
+      if (f.get("out") && !(await db.q("update assets set status = 'under_repair' where id = $1 and status <> 'disposed' returning id", [asset])).length) fail("You can't change this equipment.");
+    });
+  });
+}
+async function moveJob(f: FormData, to: "in_progress" | "done" | "cancelled", message: string) {
+  const ctx = await requireCtx(); const id = uuid(f, "id"), asset = uuid(f, "asset_id"), at = `/assets/${asset}`;
+  return run(at, at, message, async () => {
+    const outcome = str(f, "outcome"); if (to === "done" && outcome.length < 3) fail("Say what was done.");
+    let cost: number | null = null; if (str(f, "cost")) { const c = parseMinor(str(f, "cost")); if (!c.ok) fail(`Cost: ${c.error}`); else cost = c.value; }
+    await asUser(ctx.user.id, async (db) => {
+      if (!(await db.q("update asset_jobs set status = $2, outcome = coalesce(nullif($3,''), outcome), cost_minor = coalesce($4, cost_minor) where id = $1 and status in ('open', 'in_progress') returning id", [id, to, outcome, cost])).length) fail("That job is already finished.");
+      if (to === "done" && f.get("back")) await db.q("update assets set status = 'active' where id = $1 and status = 'under_repair'", [asset]);
+    });
+  });
+}
+// One server action per button (formAction): the button pressed decides what runs.
+export async function startJob(f: FormData) { return moveJob(f, "in_progress", "Job started."); }
+export async function finishJob(f: FormData) { return moveJob(f, "done", "Job finished."); }
+export async function cancelJob(f: FormData) { return moveJob(f, "cancelled", "Job cancelled."); }

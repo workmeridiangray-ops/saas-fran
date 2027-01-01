@@ -31,7 +31,7 @@ export default async function FindingPage({ params, searchParams }: { params: Pr
   const hasOpen = d.actions.some((a) => a.status !== "verified");
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/inspections?tab=findings" className="text-brand">{tr("Findings")}</Link> / {f.text}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/inspections?tab=findings" className="text-brand underline">{tr("Findings")}</Link> / {f.text}</nav>
       <PageHeader title={f.text} description={tr("{0} · raised {1}", f.branch, fmtDateTime(f.created_at, ctx.company.timezone))} actions={<span className="flex gap-1"><Status tone={SEV[f.severity]!}>{tr(titleCase(f.severity))}</Status><Status tone={f.status === "verified" ? "ok" : "warn"}>{tr(titleCase(f.status))}</Status></span>} />
       <Flash ok={ok} err={err} />
       <div className="grid gap-3 lg:grid-cols-2">

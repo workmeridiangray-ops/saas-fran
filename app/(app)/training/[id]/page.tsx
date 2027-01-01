@@ -22,7 +22,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
     const c = await db.one<{ id: string; title: string; description: string; lesson: string; pass_mark: number; max_attempts: number; validity_days: number | null; questions: { q: string; options: string[] }[] }>(
       "select id, title, description, lesson, pass_mark, max_attempts, validity_days, (select jsonb_agg(jsonb_build_object('q', x->>'q', 'options', x->'options')) from jsonb_array_elements(questions) x) questions from courses where id = $1", [id]);
     if (!c) return null;
-    return { c, e: await db.one<{ status: string; score: number | null; attempts: number; expires_at: string | null }>("select status, score, attempts, expires_at from enrolments where course_id = $1 and user_id = $2", [id, ctx.user.id]),
+    return { c, e: await db.one<{ id: string; status: string; score: number | null; attempts: number; expires_at: string | null }>("select id, status, score, attempts, expires_at from enrolments where course_id = $1 and user_id = $2", [id, ctx.user.id]),
       people: await memberOptions(db, ctx.companyId),
       roster: await db.q<{ who: string; status: string; score: number | null; expires_at: string | null }>("select coalesce(nullif(p.display_name,''), p.email) who, e.status, e.score, e.expires_at from enrolments e join profiles p on p.id = e.user_id where e.course_id = $1 order by 1", [id]) };
   });
@@ -30,14 +30,14 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
   const expired = e?.status === "passed" && e.expires_at && new Date(e.expires_at) < new Date();
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/training" className="text-brand">{tr("Training")}</Link> / {c.title}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/training" className="text-brand underline">{tr("Training")}</Link> / {c.title}</nav>
       <PageHeader title={c.title} description={tr("{0} Pass mark {1}% · {2} attempts{3}", c.description, c.pass_mark, c.max_attempts, c.validity_days ? tr(" · valid {0} days", c.validity_days) : "")} />
       <Flash ok={ok} err={err} />
       <div className="grid gap-3 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-2">
           {c.lesson && <Panel title={tr("Lesson")}><article className="max-w-prose whitespace-pre-wrap text-base leading-relaxed">{c.lesson}</article></Panel>}
           {e ? (
-            e.status === "passed" && !expired ? <Alert tone="ok" title={tr("You passed with {0}%", e.score)}>{e.expires_at ? tr("Valid until {0}.", fmtDate(e.expires_at, ctx.company.timezone)) : tr("This certification doesn't expire.")}</Alert> : (
+            e.status === "passed" && !expired ? <Alert tone="ok" title={e.score === null ? tr("You completed this course") : tr("You passed with {0}%", e.score)}>{e.expires_at ? tr("Valid until {0}.", fmtDate(e.expires_at, ctx.company.timezone)) : tr("This certification doesn't expire.")} <Link className="font-medium text-brand" href={`/print/certificate/${e.id}`}>{tr("Print certificate")}</Link></Alert> : (
               <Panel title={expired ? tr("Your certification expired: retake the quiz") : tr("Quiz")}>
                 {e.status === "failed" && <p className="mb-1 text-sm text-danger">{tr("Your last score was {0}%. You need {1}%. {2} attempt{3} left.", e.score, c.pass_mark, attemptsLeft(c.max_attempts, e.attempts), attemptsLeft(c.max_attempts, e.attempts) === 1 ? "" : "s")}</p>}
                 {attemptsLeft(c.max_attempts, e.attempts) === 0 ? <p className="text-sm">{tr("You've used all your attempts. Ask your manager to reassign the course.")}</p> : (

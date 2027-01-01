@@ -35,7 +35,7 @@ export default async function StatementPage({ params, searchParams }: { params: 
   const act = (to: string, label: string, variant: "primary" | "secondary" | "danger" = "primary", extra?: React.ReactNode) => <form key={to} action={moveStatement} className="flex flex-wrap items-end gap-1"><input type="hidden" name="id" value={id} /><input type="hidden" name="to" value={to} />{extra}<SubmitButton variant={variant} pending="…">{label}</SubmitButton></form>;
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/royalties" className="text-brand">{tr("Sales & royalties")}</Link> / {s.number ?? tr("Draft statement")}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/royalties" className="text-brand underline">{tr("Sales & royalties")}</Link> / {s.number ?? tr("Draft statement")}</nav>
       <PageHeader title={`${s.partner} · ${s.period.slice(0, 7)}`} description={`${s.branch}${s.number ? ` · ${s.number}` : ""}`} actions={<>{s.status === "issued" && <ButtonLink href={`/print/statement/${id}`}>{tr("Print or save as PDF")}</ButtonLink>}<Status tone={TONE[s.status] ?? "neutral"}>{tr(titleCase(s.status))}</Status></>} />
       <Flash ok={ok} err={err} />
       {s.review_reason && s.status === "draft" && <div className="mb-2 max-w-prose"><Alert tone="warn" title={tr("Sent back for correction")}>{s.review_reason}</Alert></div>}

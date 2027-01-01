@@ -27,7 +27,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const locked = d.r && (d.r.status === "submitted" || d.r.status === "approved"); const a = d.r?.answers ?? {};
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/checklists" className="text-brand">{tr("Checklists")}</Link> / {d.t.name}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/checklists" className="text-brand underline">{tr("Checklists")}</Link> / {d.t.name}</nav>
       <PageHeader title={d.t.name} description={d.t.branch} actions={d.r && <Status tone={d.r.status === "approved" ? "ok" : d.r.status === "rejected" ? "danger" : "info"}>{d.r.status === "rejected" ? tr("Sent back") : tr(titleCase(d.r.status))}</Status>} />
       <Flash ok={ok} err={err} />
       {d.r?.status === "rejected" && d.r.review_note && <p role="alert" className="mb-2 max-w-prose rounded-md bg-danger-bg p-1.5 text-sm text-danger"><strong>{tr("Sent back:")}</strong> {d.r.review_note}</p>}

@@ -34,7 +34,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const open = o.status === "sent" || o.status === "partially_received";
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/purchasing?tab=orders" className="text-brand">{tr("Orders")}</Link> / {o.number}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/purchasing?tab=orders" className="text-brand underline">{tr("Orders")}</Link> / {o.number}</nav>
       <PageHeader title={o.number} description={tr("{0} → {1} · {2} · ordered {3}", o.supplier, o.branch, money(o.total_minor), fmtDateTime(o.created_at, ctx.company.timezone))} actions={<><ButtonLink href={`/print/order/${id}`}>{tr("Print or save as PDF")}</ButtonLink><Status tone={TONE[o.status] ?? "neutral"}>{tr(titleCase(o.status))}</Status></>} />
       <Flash ok={ok} err={err} />
       {d.discrepancies.length > 0 && <div className="mb-2 max-w-prose"><Alert tone="warn" title={tr("Discrepancies recorded")}><ul className="list-disc pl-3">{d.discrepancies.map((x, i) => <li key={i}>{tr("{0}: {1} rejected, {2}", x.name, Number(x.qty_rejected), x.discrepancy_note)}</li>)}</ul></Alert></div>}

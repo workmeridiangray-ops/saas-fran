@@ -28,6 +28,7 @@ export const NAV: NavGroup[] = [
   ]},
   { label: "People", items: [
     { label: "People & access", href: "/people", resource: "users", module: "people", icon: "users" },
+    { label: "Staff records", href: "/staff", resource: "people", module: "people", icon: "users" },
     { label: "Roster & leave", href: "/roster", resource: "people", module: "people", icon: "calendar" },
     { label: "Time clock", href: "/time", resource: "people", module: "payroll", icon: "clock" },
     { label: "Payroll", href: "/payroll", resource: "people", action: "sensitive", module: "payroll", icon: "coins" },

@@ -32,7 +32,7 @@ export default async function DocPage({ params, searchParams }: { params: Promis
   const canAck = doc.status === "published" && shown.version === doc.current_version;
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/knowledge" className="text-brand">{tr("Knowledge")}</Link> / {doc.title}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/knowledge" className="text-brand underline">{tr("Knowledge")}</Link> / {doc.title}</nav>
       <PageHeader title={doc.title} description={tr("{0} · showing v{1}{2} · live version v{3}", tr(titleCase(doc.kind)), shown.version, shown.published ? tr(" (published)") : tr(" (draft)"), doc.current_version)} actions={<Status tone={doc.status === "published" ? "ok" : "neutral"}>{tr(titleCase(doc.status))}</Status>} />
       <Flash ok={ok} err={err} />
       <div className="grid gap-3 lg:grid-cols-[1fr_20rem]">

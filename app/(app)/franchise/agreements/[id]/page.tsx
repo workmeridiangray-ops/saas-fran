@@ -34,7 +34,7 @@ export default async function AgreementPage({ params, searchParams }: { params: 
   const act = (a: (f: FormData) => Promise<never>, label: string, variant: "primary" | "secondary" | "danger" = "primary") => <form action={a}><input type="hidden" name="id" value={id} /><SubmitButton variant={variant} pending="…">{label}</SubmitButton></form>;
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/franchise?tab=agreements" className="text-brand">{tr("Agreements")}</Link> / {g.number}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/franchise?tab=agreements" className="text-brand underline">{tr("Agreements")}</Link> / {g.number}</nav>
       <PageHeader title={`${g.partner}: ${g.number}`} description={tr("{0} · version {1} · {2} to {3}", g.territory, g.version, fmtDate(g.start_date), fmtDate(g.end_date))} actions={<Status tone={TONE[g.status] ?? "neutral"}>{tr(titleCase(g.status))}</Status>} />
       <Flash ok={ok} err={err} />
       {g.status === "active" && left <= g.reminder_days && <div className="mb-2 max-w-prose"><Alert tone="warn" title={tr("Ends in {0} day{1}", left, left === 1 ? "" : "s")}>{tr("Start the renewal below, or plan the exit.")}</Alert></div>}

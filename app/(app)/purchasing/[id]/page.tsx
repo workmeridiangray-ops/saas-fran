@@ -33,7 +33,7 @@ export default async function RequisitionPage({ params, searchParams }: { params
   const post = (action: (f: FormData) => Promise<never>, label: string, variant: "primary" | "secondary" | "danger" = "primary") => <form action={action}><input type="hidden" name="id" value={id} /><SubmitButton variant={variant} pending="…">{label}</SubmitButton></form>;
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/purchasing" className="text-brand">{tr("Purchasing")}</Link> / {r.number}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/purchasing" className="text-brand underline">{tr("Purchasing")}</Link> / {r.number}</nav>
       <PageHeader title={r.number} description={tr("{0} → {1} · requested by {2} on {3}", r.supplier, r.branch, r.requester ?? "—", fmtDateTime(r.created_at, ctx.company.timezone))} actions={<Status tone={TONE[r.status] ?? "neutral"}>{tr(titleCase(r.status))}</Status>} />
       <Flash ok={ok} err={err} />
       <div className="mb-2 flex flex-wrap gap-1">

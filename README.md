@@ -9,18 +9,21 @@ Scope and design direction: [`docs/project-brief.md`](docs/project-brief.md) · 
 
 - **Accounts:** sign-up with email confirmation, lockout, two-factor (TOTP + recovery codes), password reset, sessions, invitations, single sign-on (OpenID Connect) with verified domains and an optional "required" mode.
 - **Company set-up:** workspaces, onboarding with a 14-day trial, branches with opening hours, contacts, sales targets and a closure review, organisation, your own logo and colour, announcements, spreadsheet import, people, custom roles, access by region, brand and branch.
-- **Daily work:** tasks (one-off, repeating, or waiting for another task) as a list, board or calendar; checklists with review; shift handover notes; approvals with multi-step routing and cover while someone is away; tickets with SLAs and escalation, SOPs with acknowledgements, training with quizzes and expiry, assets and licences, saved table views.
+- **Daily work:** tasks (one-off, repeating, or waiting for another task) as a list, board or calendar; checklists with review; shift handover notes; approvals with multi-step routing and cover while someone is away; tickets with SLAs and escalation, SOPs with acknowledgements, assets and licences, saved table views.
+- **Equipment:** service schedules that open their own job a week ahead, repairs with contractor and cost, time out of use, manuals and receipts.
+- **Training:** courses with quizzes and expiry, learning paths that give the next course when one is passed, sessions with attendance, printable certificates.
 - **Inspections:** weighted scoring, findings, corrective actions, independent verification, and an offline mode that stores inspections and photos on the device and syncs them once.
-- **Purchasing and stock:** requisition → approval → order → partial receipt, supplier invoices, requests for quotes, a stock ledger.
-- **Franchise:** applicant pipeline, territories, agreements, fees, renewals, transfer, a public enquiry form, royalties and statements, opening projects with industry templates.
+- **Purchasing and stock:** requisition → approval → order → partial receipt, supplier invoices, requests for quotes, a stock ledger, returns to suppliers, supplier performance.
+- **Franchise:** applicant pipeline, territories, agreements, fees, renewals, transfer, a public enquiry form, royalties and statements with ageing, credit notes, disputes and month end, opening projects with industry templates.
 - **Outside people:** portals for suppliers (orders, delivery dates, invoices, quotes, files), contractors (tasks, quotes) and auditors (inspections).
-- **People and pay:** rosters, leave, a time clock (in the app or from a terminal by staff number), pay rates, and pay runs up to gross pay with a second person approving and a CSV for your payroll provider.
+- **People and pay:** staff records (job, emergency contact, private details and documents, each seen only by those who should), joining and leaving checklists, rosters, leave, a time clock (in the app or from a terminal by staff number), pay rates, and pay runs up to gross pay with a second person approving and a CSV for your payroll provider.
 - **Campaigns:** a central brief with deadlines and assets, each branch's opt-in, local changes with approval, budget and results.
 - **Industry tools:** food safety, print jobs, printers, returns, product notices, training batches and service jobs.
 - **Your own set-up:** custom fields (with sections and "show only if" rules), renamed terms, your own record types with a status flow, links between records and actions when a status changes.
 - **Reports:** a builder over eleven areas plus your own record types, grouping with a chart, saved and scheduled reports, CSV exports with a log.
 - **Integrations:** API keys, a read API, endpoints for printers and time clocks, signed webhooks with a delivery log.
 - **Your business:** plans with limits, invoices, renewals, card payment through Stripe, company export, closure and deletion, platform admin, audit log.
+- **Printing:** statements, orders, invoices and certificates on one clean page; the browser's print window saves them as PDF.
 - **Languages:** English and Spanish on every screen, message, notification and email.
 
 **You must supply these before taking real customers.** The code is there and tested against stand-ins, but it has never talked to the real services:
@@ -70,9 +73,6 @@ The brief lists several hundred screens. The core workflows above are complete, 
 | Public website | Separate pages per industry and feature, book a demonstration, product updates, status page. (Home, pricing and help exist.) |
 | Getting data in | A sample-data workspace; importing people, stock counts and past sales. (Branches, suppliers and catalogue items can be imported.) |
 | Branches | A map of all branches (each address opens in OpenStreetMap). |
-| Assets | Maintenance schedule, work orders, downtime. |
-| Training | Learning paths, a printable certificate, attendance outside the education tools. |
-| People | Employee profile with contacts and documents, joining and leaving checklists. |
 | Customers | Surveys and feedback. |
 | Running the platform | Coupons, paid add-ons, time-limited support access to a customer's workspace, customer support tickets to you. |
 

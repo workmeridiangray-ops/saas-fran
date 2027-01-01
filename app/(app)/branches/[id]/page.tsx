@@ -44,7 +44,7 @@ export default async function BranchPage({ params, searchParams }: { params: Pro
   const moves = nextBranchStates(b.status).filter((s) => s !== "closed");
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/branches" className="text-brand">{tr("Branches")}</Link> / {b.name}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/branches" className="text-brand underline">{tr("Branches")}</Link> / {b.name}</nav>
       <PageHeader title={b.name} description={`${b.code} · ${b.ownership === "franchise" ? tr("Franchise{0}", b.partner ? `: ${b.partner}` : "") : tr("Company-owned")} · ${b.timezone}`}
         actions={<>{b.status !== "closed" && ctx.has("archive", "branches") && <ButtonLink href={`/branches/${b.id}/close`} variant="danger">{b.status === "closing" ? tr("Continue closure") : tr("Review and close")}</ButtonLink>}</>} />
       <Flash ok={ok} err={err} />

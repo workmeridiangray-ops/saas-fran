@@ -26,7 +26,7 @@ export default async function CompanyDetail({ params, searchParams }: { params: 
   if (!d) notFound(); const { c } = d; const canAct = staff.role === "super_admin" || staff.role === "billing";
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/platform/companies" className="text-brand">{tr("Companies")}</Link> / {c.name}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/platform/companies" className="text-brand underline">{tr("Companies")}</Link> / {c.name}</nav>
       <PageHeader title={c.name} description={tr("{0} · {1} · created {2} · owners: {3}", tr(titleCase(c.industry)), tr(titleCase(c.operating_model)), fmtDate(c.created_at), d.owners.map((o) => o.email).join(", ") || "—")} actions={<Status tone={c.status === "active" ? "ok" : c.status === "suspended" ? "danger" : "info"}>{tr(titleCase(c.status))}</Status>} />
       <Flash ok={ok} err={err} />
       <div className="grid gap-3 lg:grid-cols-2">

@@ -32,7 +32,7 @@ export default async function CloseBranch({ params, searchParams }: { params: Pr
   if (d.b.status === "closed") return <Alert tone="info" title={tr("{0} is already closed", d.b.name)} />;
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/branches" className="text-brand">{tr("Branches")}</Link> / <Link href={`/branches/${id}`} className="text-brand">{d.b.name}</Link> / {tr("Close")}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/branches" className="text-brand underline">{tr("Branches")}</Link> / <Link href={`/branches/${id}`} className="text-brand underline">{d.b.name}</Link> / {tr("Close")}</nav>
       <PageHeader title={tr("Close {0}", d.b.name)} description={tr("Resolve everything outstanding first. Access is removed last, and history stays available for reporting.")} />
       <Flash err={err} />
       {!ready && <div className="mb-2 max-w-form"><Alert tone="warn" title={tr("{0} item{1} still outstanding", unresolved.length, unresolved.length > 1 ? "s" : "")}>{tr("Nothing has been closed or deleted. Resolve these, then return here.")}</Alert></div>}

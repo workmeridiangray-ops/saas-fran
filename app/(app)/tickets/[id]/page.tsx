@@ -29,7 +29,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   if (!d) notFound(); const { t } = d; const closed = t.status === "closed";
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/tickets" className="text-brand">{tr("Tickets")}</Link> / {t.number}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/tickets" className="text-brand underline">{tr("Tickets")}</Link> / {t.number}</nav>
       <PageHeader title={t.title} description={tr("{0} · {1} · {2} · by {3} on {4}", tr(titleCase(t.kind)), t.category, t.branch ?? tr("Company-wide"), t.creator ?? "—", fmtDateTime(t.created_at, ctx.company.timezone))} actions={<Status tone={TONE[t.status] ?? "neutral"}>{tr(titleCase(t.status))}</Status>} />
       <Flash ok={ok} err={err} />
       <CustomValuesList entity="tickets" id={t.id} userId={ctx.user.id} companyId={ctx.companyId} />

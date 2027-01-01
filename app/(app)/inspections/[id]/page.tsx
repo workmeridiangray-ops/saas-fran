@@ -27,11 +27,11 @@ export default async function InspectionPage({ params, searchParams }: { params:
   const ans = i.answers?.answers ?? {}; const com = i.answers?.comments ?? {};
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/inspections" className="text-brand">{tr("Inspections")}</Link> / {i.branch}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/inspections" className="text-brand underline">{tr("Inspections")}</Link> / {i.branch}</nav>
       <PageHeader title={`${i.template} · ${i.branch}`} description={tr("Scheduled {0}{1}", fmtDate(i.scheduled_for), i.offline && i.performed_at ? tr(" · done offline {0}, synced {1}", fmtDateTime(i.performed_at, ctx.company.timezone), fmtDateTime(i.completed_at, ctx.company.timezone)) : "")} actions={<Status tone={i.status === "completed" ? "ok" : "info"}>{tr(titleCase(i.status))}</Status>} />
       <Flash ok={ok} err={err} />
       {i.status === "completed" && (
-        <div className="mb-3 space-y-2"><Panel><p className="text-sm text-muted">{tr("Score")}</p><p className="text-3xl font-semibold tabular-nums">{Number(i.score)}%</p>{i.critical_failed && <Alert tone="danger" title={tr("Critical failure")}>{tr("The score is capped at 70% because a critical item failed.")}</Alert>}</Panel>
+        <div className="mb-3 space-y-2"><Panel><p className="text-sm text-muted">{tr("Score")}</p><p className="text-2xl font-semibold tabular-nums">{Number(i.score)}%</p>{i.critical_failed && <Alert tone="danger" title={tr("Critical failure")}>{tr("The score is capped at 70% because a critical item failed.")}</Alert>}</Panel>
           {d.findings.length > 0 && <Panel title={tr("Findings")}><ul className="divide-y divide-line">{d.findings.map((f) => <li key={f.id} className="flex items-center justify-between gap-2 py-1 text-sm"><Link className="font-medium text-brand" href={`/inspections/findings/${f.id}`}>{f.text}</Link><span className="flex gap-1"><Status tone={SEV[f.severity]!}>{tr(titleCase(f.severity))}</Status><Status tone={f.status === "verified" ? "ok" : "warn"}>{tr(titleCase(f.status))}</Status></span></li>)}</ul></Panel>}</div>)}
       {mayConduct ? (
         <form action={completeInspection} className="max-w-prose space-y-1.5"><input type="hidden" name="id" value={id} />

@@ -30,7 +30,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
   const btn = (to: string, label: string, variant: "primary" | "secondary" | "danger" = "secondary") => <form key={to} action={setTaskStatus}><input type="hidden" name="id" value={id} /><input type="hidden" name="to" value={to} /><SubmitButton variant={variant} pending="…">{label}</SubmitButton></form>;
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/tasks" className="text-brand">{tr("Tasks")}</Link> / {t.title}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/tasks" className="text-brand underline">{tr("Tasks")}</Link> / {t.title}</nav>
       <PageHeader title={t.title} description={tr("{0} · assigned to {1} · created by {2}", t.branch ?? tr("Company-wide"), t.assignee ?? tr("nobody"), t.creator ?? "—")} actions={<Status tone={TONE[t.status] ?? "neutral"}>{tr(titleCase(t.status))}</Status>} />
       <Flash ok={ok} err={err} />
       <CustomValuesList entity="tasks" id={t.id} userId={ctx.user.id} companyId={ctx.companyId} />

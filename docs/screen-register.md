@@ -55,6 +55,10 @@ Permissions are `resource:action` from `lib/rules/permissions.ts`. A role is a b
 | Announcements | `/announcements` | send: `organisation:edit` | announcements | Whole company or chosen branches; outside people never see them |
 | Logo and colour | `/organisation/branding` | `organisation:configure` | company branding | A colour that can't be read is refused |
 | Notification settings, favourites | `/notifications/settings`, star in the top bar | any member | mutes, favourites | Private to you |
+| Equipment | `/assets/[id]` | `assets:*` | service schedules, jobs, time out of use | A job opens by itself a week before a service; a finished job can't change; disposing closes its jobs; on the calendar |
+| Learning paths, sessions | `/training/paths`, `/training/paths/[id]`, `/training/sessions`, `/training/sessions/new`, `/training/sessions/[id]` | `training:assign`; invited people see their own sessions | paths, people on them, sessions, attendance | Passing a course gives the next; attending can complete a course; attendance only once it has started |
+| Certificate | `/print/certificate/[id]` | the person, or `training:edit` over them | enrolment | Landscape page; says when it has expired |
+| Staff records | `/staff`, `/staff/[id]`, `/staff/lists` | `people:view` over the person, or yourself; contacts `people:edit`; private details and documents `people:sensitive` | job, contacts, private details, joining and leaving steps | Nobody ticks their own steps; warns when someone has left but can still sign in |
 | Credit notes, disputes, month end | on `/royalties/[id]`, `/royalties?tab=close` | `royalties:*` | credit notes, disputes, month closes | A credit note needs a second person and can't exceed what is owed; a closed month's sales, statements and payments can't change; reopening needs a reason and stays on record |
 | Supplier returns and performance | on `/purchasing/orders/[id]`, `/purchasing?tab=performance` | `purchasing:*` | supplier returns, stock movements | Returned goods leave stock and can't be paid for unless replaced |
 | Printable documents | `/print/statement/[id]`, `/print/order/[id]`, `/print/invoice/[id]` | as the record | as the record | One clean page; the browser's print window saves it as a PDF |
@@ -82,4 +86,5 @@ See "In the brief, not built yet" and "What isn't built, and why" in the README.
 | 15 | Task order, board, calendar, handover, approval cover, branch details, branding, notification choices, favourites | `tests/e2e/31-daily-work.mjs` |
 | 16 | Ageing, credit notes, disputes, month end, printable documents, supplier returns and performance | `tests/e2e/32-month-end-returns.mjs` |
 | 17 | People limited to one branch: training, documents, checklists, buying, leave and approvals at their branch only | `tests/e2e/33-branch-limited.mjs`, `tests/db/limited_staff.sql` |
+| 18 | Equipment upkeep, learning paths, certificates, sessions, staff records, joining and leaving | `tests/e2e/34-upkeep-training-staff.mjs`, `tests/db/maintenance_paths_staff.sql` |
 | 12 | Every screen in Spanish | `tests/e2e/15-language.mjs`, `lib/i18n.test.ts` |

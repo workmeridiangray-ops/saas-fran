@@ -23,7 +23,7 @@ export default async function Roles({ searchParams }: { searchParams: Promise<{ 
   const canConfigure = ctx.has("configure", "users");
   return (
     <>
-      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/people" className="text-brand">{tr("People & access")}</Link> / {tr("Roles")}</nav>
+      <nav aria-label={tr("Breadcrumb")} className="mb-1 text-sm text-muted"><Link href="/people" className="text-brand underline">{tr("People & access")}</Link> / {tr("Roles")}</nav>
       <PageHeader title={tr("Roles")} description={tr("A role is a bundle of permissions. Branch scope is set per person, not per role.")} />
       <Flash ok={ok} err={err} />
       <div className="mb-3 flex flex-wrap gap-1">
