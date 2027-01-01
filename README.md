@@ -81,7 +81,7 @@ None of these is half-wired: there is no screen or setting for them.
 | Buying adverts, posting to social media, a customer CRM | The brief lists them as separately priced products. | Use the campaign's brief, assets and results here; publish with your existing tools. |
 | A full till (POS), school ERP, print-production or retail billing system | The brief rules them out as separate products. | Import a daily file from the till (`/import?kind=daily`) or monthly sales; the industry tools cover the branch's daily work around them. |
 | A designer for free-form page layouts | Sections and conditional fields cover ordering and showing fields without a layout that can break on a phone. | Group fields into sections in the studio. |
-| Approval steps on your own record types | Approvals carry money limits and segregation-of-duties rules that a free-form record doesn't have. | Have a status change create a task or tell a role. |
+| Several approval steps in a row on your own record types | One step is built: choose the statuses that need someone who can approve records. Multi-step routing depends on amounts and departments, which a free-form record may not have. | Use one status per step ("Checked", then "Signed off"), and have each change tell the next role. |
 
 ## Known limitations
 - Single region, single database. No read replicas or sharding.

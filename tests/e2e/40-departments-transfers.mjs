@@ -25,6 +25,12 @@ await step("a category sends a ticket to the right department", async () => {
   await mgr.goto(BASE + "/tickets/new"); await f(mgr, "Title").fill("Oven is cold"); await mgr.getByLabel("Branch", { exact: true }).selectOption({ label: "Coast" }); await mgr.getByLabel("Category").selectOption({ label: "Broken oven" }); await mgr.locator("main form button").last().click(); await mgr.waitForURL(/tickets\/[0-9a-f-]{36}/); await said(mgr, "Kitchen");
   await cook.goto(BASE + "/notifications"); await said(cook, "Ticket for your department: Oven is cold");
 }, mgr);
+await step("three tickets given to someone at once send one notice, and one on its own says which", async () => {
+  await q("insert into tickets(company_id, branch_id, number, kind, title, created_by) select $1, $2, 'BK-' || n, 'internal', 'Loose tile ' || n, m.user_id from generate_series(1, 3) n, memberships m join profiles p on p.id = m.user_id where m.company_id = $1 and p.display_name = 'Pia Parts'", [cid, b1]);
+  const told = async () => (await q("select n.title from notifications n join profiles p on p.id = n.user_id where n.company_id = $1 and p.display_name = 'Moe Manager' and n.title ~ '(given to you|Ticket for you:)'", [cid])).map((r) => r.title).join("; ");
+  await owner.goto(BASE + "/tickets"); for (const n of [1, 2, 3]) await owner.getByLabel(new RegExp(`^Choose .*Loose tile ${n}$`)).check(); await press(owner, "Change them…"); await owner.getByRole("heading", { name: "Change several tickets" }).waitFor(); await f(owner, "Assignee").selectOption({ label: "Moe Manager" }); await press(owner, "Change all 3"); await said(owner, "3 tickets changed.");
+  expect(await told() === "3 tickets were given to you", await told());
+}, owner);
 await step("an approval rule for the department is used for its purchases only", async () => {
   await owner.goto(BASE + "/approvals?tab=rules"); await owner.getByLabel(/^(Rule name|Name)/).first().fill("Kitchen buys"); await owner.getByText("Only these departments").click(); await owner.getByLabel("Kitchen", { exact: true }).check(); await owner.getByLabel("Step 1 approver").selectOption({ label: "Branch manager" }); await owner.getByRole("button", { name: /Save rule|Add rule/ }).first().click(); await said(owner, "Approval rule saved.");
   const r = (await q("select department_ids, branch_ids from approval_rules where company_id = $1 and name = 'Kitchen buys'", [cid]))[0]; expect(r.department_ids[0] === dept && r.branch_ids.length === 0, JSON.stringify(r)); await said(owner, "· Kitchen");

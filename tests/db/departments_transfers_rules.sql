@@ -61,6 +61,8 @@ insert into tickets(id, company_id, branch_id, number, kind, category, title, cr
 select t.check('the category picks the department', (select department_id = :dk and category = 'Fryer' from tickets where number = 'X-2' and company_id = :'cid'));
 select t.check('its person is used only where they work', (select assignee_id is null from tickets where number = 'X-3' and company_id = :'cid') and (select assignee_id = :mb2 from tickets where number = 'X-4' and company_id = :'cid'));
 select t.as_user(null); select t.check('the head of that department is told', (select count(*) from notifications where user_id = :kit and title = 'Ticket for your department: Fryer cold') = 1);
+select t.as_user(:own); update tickets set assignee_id = :mb2 where number = 'X-3' and company_id = :'cid'; select set_config('app.bulk', '1', false); update tickets set assignee_id = :kit where number = 'X-3' and company_id = :'cid'; select set_config('app.bulk', '', false);
+select t.as_user(null); select t.check('someone given a ticket is told, but not once for each when several are given at once', (select count(*) from notifications where user_id = :mb2 and title = 'Ticket for you: Till stuck') = 2 and not exists (select 1 from notifications where user_id = :kit and title = 'Ticket for you: Till stuck'));
 
 -- Transfers
 select t.as_user(:mb2); select t.denied('half a transfer can''t be written by hand', format('insert into stock_movements(company_id, branch_id, item_id, qty, kind) values (%L, %L, ''eeee4141-8888-0000-0000-000000000002'', 99, ''transfer_in'')', :'cid', :b2));
