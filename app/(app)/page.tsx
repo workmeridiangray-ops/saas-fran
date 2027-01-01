@@ -35,6 +35,7 @@ export default async function CommandCentre({ searchParams }: { searchParams: Pr
       urgentTickets: has("tickets") ? await n("select count(*) n from tickets where company_id=$1 and status in ('open','in_progress') and priority in ('high','urgent')", [ctx.companyId]) : 0,
       dues: has("royalties") ? await db.q<{ number: string; due_date: string }>("select s.number, s.due_date from statements s where s.company_id=$1 and s.status='issued' and s.due_date < app.today($1) and app.statement_outstanding(s.id) > 0 limit 3", [ctx.companyId]) : [],
       lowStock: has("stock") ? await n("select count(*) n from stock_reorder r left join stock_levels l on l.branch_id = r.branch_id and l.item_id = r.item_id where r.company_id=$1 and coalesce(l.qty,0) <= r.reorder_point", [ctx.companyId]) : 0,
+      news: await db.q<{ id: string; title: string; body: string; created_at: string }>("select id, title, body, created_at from announcements where company_id=$1 and withdrawn_at is null and show_until >= app.today($1) order by created_at desc limit 3", [ctx.companyId]),
       people: await n("select count(*) n from public.company_people($1)", [ctx.companyId]),
     };
     return out;
@@ -65,6 +66,11 @@ export default async function CommandCentre({ searchParams }: { searchParams: Pr
     <>
       <PageHeader title={tr("Command centre")} description={tr("What needs attention across your network, and what to do next.")} updated={fmtDateTime(new Date(), ctx.company.timezone)} />
       <Flash ok={ok} err={err} />
+      {d.news.length > 0 && (
+        <Panel title={tr("Announcements")} className="mb-3" action={<Link href="/announcements" className="text-sm font-medium text-brand">{tr("See all")}</Link>}>
+          <ul className="divide-y divide-line">{d.news.map((a) => <li key={a.id} className="py-1"><p className="text-sm font-medium">{a.title}</p>{a.body && <p className="line-clamp-3 whitespace-pre-line text-sm text-muted">{a.body}</p>}</li>)}</ul>
+        </Panel>
+      )}
       {(firstUse || d.people <= 1) && (
         <Panel title={tr("Getting started")} className="mb-3 max-w-prose">
           <ol className="space-y-1">

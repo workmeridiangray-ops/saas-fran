@@ -1,0 +1,65 @@
+import { parseMinor } from "@/lib/rules/money";
+
+/** Spreadsheet import: text in, checked rows out. Nothing is written until every row is right, so a file can't half-import. */
+export const MAX_ROWS = 1000;
+export type ImportKind = "branches" | "suppliers" | "items";
+interface Column { key: string; label: string; required?: boolean; also: string[] }
+export const IMPORTS: Record<ImportKind, { label: string; columns: Column[]; example: string[] }> = {
+  branches: { label: "Branches", example: ["Harbour", "HB1", "12 Quay Street", "555 0100", "America/New_York"], columns: [
+    { key: "name", label: "Name", required: true, also: ["branch", "branch name", "nombre", "sucursal"] }, { key: "code", label: "Code", required: true, also: ["branch code", "código", "codigo"] },
+    { key: "address", label: "Address", also: ["street", "dirección", "direccion"] }, { key: "phone", label: "Phone", also: ["telephone", "teléfono", "telefono"] }, { key: "timezone", label: "Time zone", also: ["timezone", "zona horaria"] }] },
+  suppliers: { label: "Suppliers", example: ["Fresh Foods", "orders@example.com"], columns: [
+    { key: "name", label: "Name", required: true, also: ["supplier", "supplier name", "nombre", "proveedor"] }, { key: "email", label: "Email", also: ["contact email", "e-mail", "correo", "correo electrónico"] }] },
+  items: { label: "Catalogue items", example: ["Fresh Foods", "MLK-1", "Milk 1 l", "carton", "1.20", "5"], columns: [
+    { key: "supplier", label: "Supplier", required: true, also: ["supplier name", "proveedor"] }, { key: "sku", label: "Item code", required: true, also: ["sku", "code", "código", "codigo"] }, { key: "name", label: "Name", required: true, also: ["item", "item name", "nombre", "artículo", "articulo"] },
+    { key: "unit", label: "Unit", also: ["unidad"] }, { key: "price", label: "Price", required: true, also: ["unit price", "precio"] }, { key: "tax", label: "Tax %", also: ["tax", "vat", "iva", "impuesto", "impuesto %"] }] },
+};
+
+/** Commas, semicolons or tabs; quoted values may hold any of them, line breaks and doubled quotes. */
+export function parseTable(text: string): string[][] {
+  const s = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"), head = (s.split("\n")[0] ?? "").replace(/"[^"]*"/g, "");
+  const sep = [",", ";", "\t"].map((c) => [c, head.split(c).length] as const).sort((a, b) => b[1] - a[1])[0]![0];
+  const rows: string[][] = []; let row: string[] = [], cell = "", quoted = false;
+  for (let i = 0; i < s.length; i++) { const c = s[i]!;
+    if (quoted) { if (c === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else quoted = false; } else cell += c; }
+    else if (c === '"' && cell.trim() === "") { quoted = true; cell = ""; }
+    else if (c === sep) { row.push(cell.trim()); cell = ""; }
+    else if (c === "\n") { row.push(cell.trim()); rows.push(row); row = []; cell = ""; }
+    else cell += c; }
+  row.push(cell.trim()); rows.push(row);
+  return rows.filter((r) => r.some((c) => c !== ""));
+}
+
+export type Row = Record<string, string>;
+export interface Problem { line: number; text: string }
+export interface Existing { /** lower-case keys already in the company */ keys: Set<string>; /** lower-case supplier name to id, for items */ suppliers?: Map<string, string> }
+export interface Checked { rows: Row[]; skipped: number; problems: Problem[]; unknown: string[] }
+export const keyOf = (kind: ImportKind, r: Row) => (kind === "branches" ? r.code! : kind === "items" ? r.sku! : r.name!).toLowerCase();
+
+const zone = (z: string) => { try { new Intl.DateTimeFormat("en", { timeZone: z }); return true; } catch { return false; } };
+export function checkImport(kind: ImportKind, text: string, have: Existing): Checked {
+  const table = parseTable(text), { columns } = IMPORTS[kind], out: Checked = { rows: [], skipped: 0, problems: [], unknown: [] }, bad = (line: number, t: string) => out.problems.push({ line, text: t });
+  if (table.length < 2) { bad(1, "Add a row of column names and at least one row under it."); return out; }
+  if (table.length - 1 > MAX_ROWS) { bad(1, `Import at most ${MAX_ROWS} rows at a time.`); return out; }
+  const at = table[0]!.map((h) => columns.find((c) => c.label.toLowerCase() === h.toLowerCase() || c.key === h.toLowerCase() || c.also.includes(h.toLowerCase()))?.key);
+  out.unknown = table[0]!.filter((h, i) => h !== "" && !at[i]);
+  for (const c of columns) { if (c.required && !at.includes(c.key)) bad(1, `There is no “${c.label}” column.`); if (at.filter((k) => k === c.key).length > 1) bad(1, `There are two “${c.label}” columns.`); }
+  if (out.problems.length) return out;
+  const seen = new Map<string, number>();
+  table.slice(1).forEach((cells, i) => {
+    const line = i + 2, r: Row = {}; columns.forEach((c) => { const k = at.indexOf(c.key); r[c.key] = k < 0 ? "" : cells[k] ?? ""; }); const before = out.problems.length;
+    for (const c of columns) if (c.required && !r[c.key]) bad(line, `“${c.label}” is empty.`);
+    if (r.name && r.name.length < 2) bad(line, "The name is too short."); if (Object.values(r).some((v) => v.length > 300)) bad(line, "A value is longer than 300 characters.");
+    if (kind === "branches") { r.code = r.code!.toUpperCase(); if (r.code && !/^[A-Z0-9-]{2,12}$/.test(r.code)) bad(line, "Use 2 to 12 letters, numbers or dashes for the code."); if (r.timezone && !zone(r.timezone)) bad(line, `“${r.timezone}” isn't a time zone. Use one like America/New_York.`); }
+    if (kind === "suppliers" && r.email && !/^\S+@\S+\.\S+$/.test(r.email)) bad(line, `“${r.email}” isn't an email address.`);
+    if (kind === "items") {
+      if (r.supplier && !have.suppliers?.has(r.supplier.toLowerCase())) bad(line, `There is no supplier called “${r.supplier}”. Import suppliers first.`);
+      const p = parseMinor(r.price || "0"); if (!p.ok || p.value < 0) bad(line, `“${r.price}” isn't a price. Use one like 1250.00.`); else r.price = String(p.value);
+      const t = (r.tax || "0").replace("%", "").trim(); if (!/^\d{1,3}(\.\d{1,2})?$/.test(t) || Number(t) > 100) bad(line, "Tax must be between 0 and 100%."); else r.tax = String(Math.round(Number(t) * 100));
+    }
+    if (out.problems.length > before) return;
+    const k = keyOf(kind, r), first = seen.get(k); if (first) { bad(line, `The same as line ${first}.`); return; } seen.set(k, line);
+    if (have.keys.has(k)) out.skipped++; else out.rows.push(r);
+  });
+  return out;
+}

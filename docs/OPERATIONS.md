@@ -38,7 +38,7 @@ DATABASE_URL=... bash scripts/make-staff.sh you@yourcompany.com super_admin
 
 ## Scheduled jobs
 Two calls, both with `Authorization: Bearer $CRON_SECRET`:
-- **Every minute:** `POST /api/cron/webhooks`, which sends due webhook deliveries and retries failures.
+- **Every minute:** `POST /api/cron/webhooks`, which sends due webhook deliveries, retries failures, and writes the repeating tasks that are due where each branch is. Needed even if nobody uses webhooks.
 - **Daily:** `POST /api/cron/renewals` (below).
 
 ## Daily job

@@ -32,7 +32,7 @@ export default async function BranchesPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title={ctx.terms.branch?.plural ?? tr("Branches")} description={tr("{0} location{1} in {2}.", total, total === 1 ? "" : "s", ctx.company.name)}
-        actions={canAdd ? <ButtonLink href="/branches/new" variant="primary">{tr("Add branch")}</ButtonLink> : undefined} />
+        actions={canAdd ? <><ButtonLink href="/import?kind=branches">{tr("Import")}</ButtonLink><ButtonLink href="/branches/new" variant="primary">{tr("Add branch")}</ButtonLink></> : undefined} />
       <Flash ok={ok} err={err} />
       <SavedViews ctx={ctx} page="/branches" query={new URLSearchParams({ ...(q && { q }), ...(status && { status }), ...(sort !== "name" && { sort }) }).toString()} />
       <form className="mb-2 flex flex-wrap items-end gap-1.5" role="search" aria-label={tr("Filter branches")}>

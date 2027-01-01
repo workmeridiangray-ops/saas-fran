@@ -31,7 +31,7 @@ export default async function Purchasing({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title={tr("Purchasing")} description={tr("Request, approve, order and receive, with partial deliveries and discrepancies recorded.")}
-        actions={ctx.has("create", "purchasing") ? <ButtonLink href="/purchasing/new" variant="primary">{tr("New requisition")}</ButtonLink> : undefined} />
+        actions={ctx.has("create", "purchasing") ? <><ButtonLink href="/import?kind=suppliers">{tr("Import")}</ButtonLink><ButtonLink href="/purchasing/new" variant="primary">{tr("New requisition")}</ButtonLink></> : undefined} />
       <Flash ok={ok} err={err} />
       <div className="mb-2 flex flex-wrap gap-1">{tabLink("requisitions", tr("Requisitions"))}{tabLink("orders", tr("Orders"))}{tabLink("quotes", tr("Quotes"))}{tabLink("invoices", tr("Supplier invoices"))}{tabLink("suppliers", tr("Suppliers & items"))}</div>
       {tab === "requisitions" && (d.reqs.length === 0 ? <StateMessage title={tr("No requisitions yet")} actions={<ButtonLink href="/purchasing/new" variant="primary">{tr("Create one")}</ButtonLink>}>{tr("Add a supplier and catalogue items first (Suppliers & items), then request what a branch needs.")}</StateMessage> : (

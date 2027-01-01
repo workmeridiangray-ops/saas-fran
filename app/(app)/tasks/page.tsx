@@ -26,7 +26,7 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <PageHeader title={ctx.terms.task?.plural ?? tr("Tasks")} description={tr("Work assigned across the network. Deadlines show in each branch's own time zone.")}
-        actions={ctx.has("create", "tasks") ? <ButtonLink href="/tasks/new" variant="primary">{tr("New task")}</ButtonLink> : undefined} />
+        actions={<><ButtonLink href="/tasks/repeating">{tr("Repeating tasks")}</ButtonLink>{ctx.has("create", "tasks") && <ButtonLink href="/tasks/new" variant="primary">{tr("New task")}</ButtonLink>}</>} />
       <Flash ok={ok} err={err} />
       <SavedViews ctx={ctx} page="/tasks" query={new URLSearchParams({ ...(filter !== "all" && { filter }), ...(status && { status }), ...(q && { q }) }).toString()} />
       <div className="mb-2 flex flex-wrap items-end gap-1.5">

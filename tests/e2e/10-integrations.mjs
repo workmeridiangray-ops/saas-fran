@@ -41,7 +41,8 @@ await step("a key can't see another company's data", async () => {
   const theirs = JSON.stringify(await (await api(otherKey, "branches?limit=100")).json()); expect(theirs.includes("SEC") && !theirs.includes("NO1"), "other key sees the wrong data");
 });
 await step("the API is rate limited", async () => {
-  let limited = 0; for (let i = 0; i < 125; i++) { const r = await api(otherKey, "branches?limit=1"); if (r.status === 429) { limited++; expect(r.headers.get("retry-after"), "no Retry-After"); } }
+  let limited = 0;   // the limit counts per clock minute, so send bursts: a second one if the first straddled two minutes
+  for (let burst = 0; burst < 12 && !limited; burst++) for (const r of await Promise.all(Array.from({ length: 25 }, () => api(otherKey, "branches?limit=1")))) if (r.status === 429) { limited++; expect(r.headers.get("retry-after"), "no Retry-After"); }
   expect(limited > 0, "never rate limited");
 });
 await step("a revoked key stops working at once", async () => {

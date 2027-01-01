@@ -42,6 +42,7 @@ export async function requireUser(): Promise<SessionUser> {
   if (!s) {
     const had = !!(await cookies()).get(SESSION_COOKIE)?.value;   // a cookie that no longer works means the session ended
     const path = (await headers()).get("x-nm-path") ?? "/";
+    if (!had && path === "/") redirect("/welcome");   // a first visit, not an ended session
     const next = path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/signin") ? `next=${encodeURIComponent(path)}` : "";
     redirect(`/signin?${[next, had ? "expired=1" : ""].filter(Boolean).join("&")}`);
   }

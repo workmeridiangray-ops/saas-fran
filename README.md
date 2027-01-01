@@ -4,7 +4,7 @@ A multi-company SaaS for running franchise and multi-branch networks: branches, 
 
 Scope and design direction: [`docs/project-brief.md`](docs/project-brief.md) · Screens: [`docs/screen-register.md`](docs/screen-register.md) · Release plan: [`docs/release-plan.md`](docs/release-plan.md) · Running it: [`docs/OPERATIONS.md`](docs/OPERATIONS.md)
 
-## Status: everything in the brief's scope is built; three things need your accounts
+## Status: ready for a closed pilot; three things need your accounts
 **Working and tested end to end** against a real database:
 
 - **Accounts:** sign-up with email confirmation, lockout, two-factor (TOTP + recovery codes), password reset, sessions, invitations, single sign-on (OpenID Connect) with verified domains and an optional "required" mode.
@@ -30,7 +30,7 @@ Scope and design direction: [`docs/project-brief.md`](docs/project-brief.md) · 
 
 You also need hosting, legal documents and an outside security review; see [`docs/release-plan.md`](docs/release-plan.md).
 
-**Left out on purpose:** see [What isn't built, and why](#what-isnt-built-and-why).
+**Still to build from the brief:** see [In the brief, not built yet](#in-the-brief-not-built-yet). **Left out on purpose:** see [What isn't built, and why](#what-isnt-built-and-why).
 
 Screens: [dashboard](docs/screens/dashboard.png) · [approvals](docs/screens/approvals.png) · [orders](docs/screens/purchasing-order.png) · [billing](docs/screens/billing.png) · [roles](docs/screens/roles.png) · [phone](docs/screens/dashboard-phone.png)
 
@@ -61,6 +61,24 @@ The end-to-end suite covers each acceptance flow (registration → first branch 
 - Business rules (permissions, approval routing, plan limits, royalties, scoring, closure) are small pure modules in `lib/rules` with their own tests.
 - Money is integer minor units everywhere. SaaS invoices and franchise royalties are separate ledgers that can't be combined.
 - Authentication is built in (`identity` schema, never visible to row-level-security roles). Mail goes through `identity.outbox`.
+
+## In the brief, not built yet
+The brief lists several hundred screens. The core workflows above are complete, but these parts of the brief have no screen yet. They need no outside account or decision; they simply haven't been built.
+
+| Area | Not built |
+|---|---|
+| Public website | Separate pages per industry and feature, book a demonstration, product updates, status page. (Home, pricing and help exist.) |
+| Getting data in | A sample-data workspace; importing people, stock counts and past sales. (Branches, suppliers and catalogue items can be imported.) |
+| Daily work | Calendar and board views, tasks that wait for other tasks, handing your approvals to a deputy, shift handover notes. |
+| Branches | Opening hours, a map, targets. |
+| Company | Your own logo and colour, choosing which notifications you get, favourites. |
+| Finance | Ageing of unpaid royalties, disputes, closing a period, credit notes, PDF copies of statements and invoices. |
+| Purchasing | Returns to a supplier, supplier performance. |
+| Assets | Maintenance schedule, work orders, downtime, asset warranties. |
+| Training | Learning paths, a printable certificate, attendance outside the education tools. |
+| People | Employee profile with contacts and documents, joining and leaving checklists. |
+| Customers | Surveys and feedback. |
+| Running the platform | Coupons, paid add-ons, time-limited support access to a customer's workspace, customer support tickets to you. |
 
 ## What isn't built, and why
 None of these is half-wired: there is no screen or setting for them.

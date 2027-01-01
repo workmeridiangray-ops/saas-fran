@@ -22,7 +22,7 @@ export default async function NewTask({ searchParams }: { searchParams: Promise<
   const o = await asUser(ctx.user.id, async (db) => ({ branches: await branchOptions(db, ctx.companyId), people: await memberOptions(db, ctx.companyId), defs: await loadFields(db, ctx.companyId, "tasks") }));
   return (
     <>
-      <PageHeader title={tr("New task")} />
+      <PageHeader title={tr("New task")} description={tr("For work that comes round again, set up a repeating task instead.")} actions={<Link href="/tasks/repeating" className="inline-flex min-h-touch items-center text-sm font-medium text-brand">{tr("Repeating tasks")}</Link>} />
       <Flash err={err} />
       <FormCard>
         <form action={createTask} className="space-y-2">

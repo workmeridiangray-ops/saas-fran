@@ -48,7 +48,7 @@ Permissions are `resource:action` from `lib/rules/permissions.ts`. A role is a b
 | Platform admin | `/platform`, `/platform/companies`, `/platform/companies/[id]`, `/platform/invoices`, `/platform/plans` | platform staff | all (service access) | Suspend/reactivate with a recorded reason; versioned plans; mark invoices paid; every action audited under the operator's id |
 
 ## Not built
-See "What isn't built, and why" in the README.
+See "In the brief, not built yet" and "What isn't built, and why" in the README.
 
 ## Design acceptance flows
 | # | Flow | Covered by |

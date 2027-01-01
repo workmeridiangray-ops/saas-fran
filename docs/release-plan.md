@@ -19,7 +19,7 @@ Franchise applicant pipeline, territories, agreements, fees, renewals and owners
 Card payment through Stripe; single sign-on (OpenID Connect); offline inspections; studio sections, conditional fields, status automation and record links; reports over eleven areas and your own record types, with grouping and charts; supplier invoices, delivery dates, quotes and files in the portal; campaigns; industry tools (food safety, print jobs, printers, returns, product notices, training batches, service jobs); time clock and payroll up to gross pay; Spanish on every screen, message and email.
 
 ## Not built
-The list and the reasons are in the README under "What isn't built, and why". In short: payroll tax and payslips, biometrics, SAML, and the separate products below.
+What the brief asks for and isn't built yet is in the README under "In the brief, not built yet"; what is left out on purpose is under "What isn't built, and why". In short: payroll tax and payslips, biometrics, SAML, and the separate products below.
 
 ## Separately priced extensions
 E-signature and legal-document generation; statutory payroll per country and recruitment; video hosting and proctored exams; advertising and social publishing; a full customer CRM.
