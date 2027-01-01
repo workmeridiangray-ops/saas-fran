@@ -121,7 +121,7 @@ export function SortTh({ k, sort, href, children, num, first = "" }: { k: string
   const on = sort.replace(/^-/, "") === k, down = on && sort.startsWith("-"), next = on ? (down ? k : `-${k}`) : `${first}${k}`;
   return (
     <th scope="col" aria-sort={on ? (down ? "descending" : "ascending") : undefined} className={`border-b border-line bg-sunken px-2 py-1 text-xs font-semibold text-muted ${num ? "text-right" : "text-left"}`}>
-      <Link href={href(next)} className={`inline-flex min-h-touch items-center gap-0.5 hover:text-ink ${on ? "text-ink" : ""}`}>{children}<span aria-hidden className={on ? "" : "invisible"}>{down ? "↓" : "↑"}</span></Link></th>
+      <Link href={href(next)} className={`inline-flex min-h-touch items-center gap-0.5 hover:text-ink hover:underline ${on ? "text-ink" : ""}`}>{children}{on && <span aria-hidden>{down ? "↓" : "↑"}</span>}</Link></th>
   );
 }
 export const Td = ({ children, num, className = "" }: { children?: React.ReactNode; num?: boolean; className?: string }) => (

@@ -3500,7 +3500,7 @@ export const ES: Record<string, string> = {
   "{0} being tried again, {1} given up": "{0} en reintento, {1} abandonados",
   "Scheduled reports that failed": "Informes programados que fallaron",
   "Database, files included": "Base de datos, con archivos",
-  "{0} files": "{0} archivos",
+  "Files: {0}": "Archivos: {0}",
   "Largest": "Los mayores",
   "Settings on the server": "Ajustes del servidor",
   "Set up": "Configurado",

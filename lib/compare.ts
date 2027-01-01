@@ -22,7 +22,7 @@ export const MEASURES: Def[] = [
   { key: "owed", label: "Royalties owed", kind: "money", resource: "royalties", module: "royalties", only: "partner", meaning: "Issued statements not yet paid, now" },
   { key: "owed_late", label: "Of which late", kind: "money", resource: "royalties", module: "royalties", only: "partner", meaning: "Past their due date, now" },
 ];
-export const measuresFor = (ctx: Ctx, by: By) => MEASURES.filter((m) => (!m.resource || ctx.has("view", m.resource)) && (!m.module || ctx.modules.includes(m.module)) && (!m.only || m.only === by));
+export const measuresFor = (ctx: Ctx, by: By) => MEASURES.filter((m) => (!m.resource || ctx.has("view", m.resource)) && (!m.module || ctx.modules.includes(m.module)) && (!m.only || m.only === by) && !(m.key === "branches" && by === "branch"));
 
 const GROUP_SQL: Record<By | "all", [id: string, name: string, join: string, where: string]> = {
   branch: ["b.id", "b.name", "", ""], region: ["b.region_id", "g.name", "left join regions g on g.id = b.region_id", ""], brand: ["b.brand_id", "g.name", "left join brands g on g.id = b.brand_id", ""],
