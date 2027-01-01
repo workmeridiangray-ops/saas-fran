@@ -1,6 +1,7 @@
 "use server";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
+import { todayIn } from "@/lib/format";
 import { fail, run, str, uuid } from "@/lib/flash";
 
 const day = (f: FormData, k: string) => { const v = str(f, k); if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) fail("That date isn't valid."); return v || null; };
@@ -40,4 +41,18 @@ export async function saveList(f: FormData) {
     const items = String(f.get("steps") ?? "").split("\n").map((x) => x.trim()).filter(Boolean).map((text, i) => ({ id: `s${i + 1}`, text: text.slice(0, 200) })); if (!items.length) fail("Write at least one step."); if (items.length > 50) fail("A checklist can have up to 50 steps.");
     if (!(await asUser(ctx.user.id, (db) => db.q("update staff_lists set items = $2 where id = $1 returning id", [id, JSON.stringify(items)]))).length) fail("You can't change this checklist.");
   });
+}
+
+/** A manager records what someone can do. Nobody signs off their own skill, except in a company of one. */
+export async function addSkill(f: FormData) {
+  const ctx = await requireCtx(); const user = uuid(f, "user_id"), at = `/staff/${user}`;
+  return run(at, at, "Skill saved.", async () => {
+    const skill = str(f, "skill"), level = str(f, "level"), until = str(f, "expires_on"); if (skill.length < 2 || skill.length > 80) fail("Name the skill (2 to 80 characters).");
+    if (!["learning", "able", "teaches"].includes(level)) fail("Choose how well they can do it."); if (until && (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < todayIn(ctx.company.timezone))) fail("The date it runs out must be in the future.");
+    await asUser(ctx.user.id, (db) => db.q("insert into staff_skills(company_id, user_id, skill, level, checked_by, checked_on, expires_on) values ($1,$2,$3,$4,$5,app.today($1),$6) on conflict (company_id, user_id, lower(skill)) do update set level = excluded.level, checked_by = excluded.checked_by, checked_on = excluded.checked_on, expires_on = excluded.expires_on, reminded_on = null", [ctx.companyId, user, skill, level, ctx.user.id, until || null]));
+  });
+}
+export async function removeSkill(f: FormData) {
+  const ctx = await requireCtx(); const at = `/staff/${uuid(f, "user_id")}`;
+  return run(at, at, "Skill removed.", async () => { if (!(await asUser(ctx.user.id, (db) => db.q("delete from staff_skills where id = $1 returning id", [uuid(f, "id")]))).length) fail("You can't change this person's record."); });
 }

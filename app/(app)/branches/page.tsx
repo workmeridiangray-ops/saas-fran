@@ -7,17 +7,18 @@ import { guard } from "@/lib/guard";
 import { Flash } from "@/components/ui/flash";
 import { Button, ButtonLink, PageHeader, SortTh, StateMessage, Status, TableWrap, Td, type Tone } from "@/components/ui";
 import { Columns } from "@/components/ui/Columns";
-import { hidden, orderBy } from "@/lib/rules/table";
+import { hidden, orderBy, pageOf, trim } from "@/lib/rules/table";
+import { Pages } from "@/components/ui/Pages";
 import { SavedViews } from "@/components/ui/SavedViews";
 import { BRANCH_LABEL, type BranchStatus } from "@/lib/rules/branch-lifecycle";
 
 export const generateMetadata = pageTitle("Branches");
 const TONE: Record<BranchStatus, Tone> = { planned: "neutral", opening: "info", active: "ok", suspended: "warn", closing: "warn", closed: "neutral" };
 
-export default async function BranchesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; sort?: string; hide?: string | string[]; ok?: string; err?: string }> }) {
+export default async function BranchesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; sort?: string; hide?: string | string[]; page?: string; ok?: string; err?: string }> }) {
   await loadLocale();
   const ctx = await requireCtx(); const denied = guard(ctx, "branches", { what: tr("branches") }); if (denied) return denied;
-  const { q = "", status = "", sort = "name", hide, ok, err } = await searchParams, off = hidden(hide, ["region", "ownership", "tasks", "score"]);
+  const { q = "", status = "", sort = "name", hide, page, ok, err } = await searchParams, pg = pageOf(page), off = hidden(hide, ["region", "ownership", "tasks", "score"]);
   const order = orderBy(sort, { name: "b.name", region: "coalesce(r.name, br.name)", ownership: "b.ownership", status: "array_position(array['planned','opening','active','suspended','closing','closed'], b.status)", tasks: "open_tasks", score: "last_score" }, "b.name");
   const rows = await asUser(ctx.user.id, (db) => db.q<{ id: string; name: string; code: string; status: BranchStatus; ownership: string; region: string | null; brand: string | null; partner: string | null; open_tasks: string; last_score: string | null }>(
     `select b.id, b.name, b.code, b.status, b.ownership, r.name region, br.name brand, p.name partner,
@@ -26,7 +27,8 @@ export default async function BranchesPage({ searchParams }: { searchParams: Pro
        from branches b left join regions r on r.id = b.region_id left join brands br on br.id = b.brand_id left join franchise_partners p on p.id = b.partner_id
       where b.company_id = $1 and ($2 = '' or b.status = $2)
         and ($3 = '' or b.name ilike '%'||$3||'%' or b.code ilike '%'||$3||'%' or coalesce(r.name,'') ilike '%'||$3||'%' or coalesce(br.name,'') ilike '%'||$3||'%' or coalesce(p.name,'') ilike '%'||$3||'%' or exists (select 1 from unnest(b.services) s where s ilike '%'||$3||'%'))
-      order by ${order} limit 300`, [ctx.companyId, status, q]));
+      order by ${order}, b.id ${pg.sql}`, [ctx.companyId, status, q]));
+  const more = trim(rows);
   const total = await asUser(ctx.user.id, async (db) => Number((await db.one<{ n: string }>("select count(*) n from branches where company_id = $1", [ctx.companyId]))!.n));
   const keep = new URLSearchParams({ ...(q && { q }), ...(status && { status }), ...(sort !== "name" && { sort }), ...(off.length > 0 && { hide: off.join(",") }) });
   const sortHref = (v: string) => { const u = new URLSearchParams(keep); u.set("sort", v); return `/branches?${u}`; }, on = (c: string) => !off.includes(c), head = (k: string, l: string, num = false) => <SortTh k={k} sort={sort} href={sortHref} num={num} first={num ? "-" : ""}>{l}</SortTh>;
@@ -74,6 +76,7 @@ export default async function BranchesPage({ searchParams }: { searchParams: Pro
           </tbody>
         </TableWrap>
       )}
+      <Pages path="/branches" keep={keep} n={pg.n} shown={rows.length} more={more} />
       <p className="mt-1 text-xs text-muted">{tr("Showing {0} of {1}. Search, filter and sort live in the address, so you return here after opening a record.", rows.length, total)}</p>
     </>
   );

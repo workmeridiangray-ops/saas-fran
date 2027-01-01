@@ -62,7 +62,7 @@ await step("approval creates an APPROVED partner, not an active one", async () =
   const [p] = await q("select p.stage from franchise_partners p join companies c on c.id = p.company_id where c.name = $1 and p.name = 'Lena Lead'", [CO]); expect(p.stage === "approved", p.stage);
 }, owner);
 await step("rejecting really rejects, with the reason on record", async () => {
-  await owner.goto(BASE + "/franchise"); await owner.getByRole("link", { name: /Rival Co/ }).click();
+  await owner.goto(BASE + "/franchise"); await owner.getByRole("main").getByRole("link", { name: /Rival Co/ }).click();
   await owner.getByRole("button", { name: "Reject", exact: true }).click(); await owner.getByText("record the reason").waitFor().catch(() => {});
   await owner.getByLabel(/^Reason/).fill("Insufficient funds"); await owner.getByRole("button", { name: "Reject", exact: true }).click(); await owner.getByText("Application rejected.").waitFor();
   expect((await q("select stage from applicants a join companies c on c.id = a.company_id where c.name = $1 and a.name = 'Rival Co'", [CO]))[0].stage === "rejected", "not rejected");

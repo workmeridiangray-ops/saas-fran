@@ -34,7 +34,7 @@ export default async function DocPage({ params, searchParams }: { params: Promis
   const shown = d.versions.find((x) => String(x.version) === v) ?? d.versions.find((x) => x.version === doc.current_version) ?? d.versions[0]!;
   const latest = d.versions[0]!; const iAcked = d.mine;
   const other = d.versions.find((x) => String(x.version) === compare && x.version !== shown.version); const [from, to] = other ? [other, shown].sort((a, b) => a.version - b.version) as [typeof shown, typeof shown] : [null, null];
-  const names = [...d.who.branches.filter((b) => doc.branch_ids.includes(b.id)), ...d.who.roles.filter((r) => doc.role_ids.includes(r.id))].map((x) => x.name), limited = doc.branch_ids.length + doc.role_ids.length > 0;
+  const names = [...d.who.branches.filter((b) => doc.branch_ids.includes(b.id)), ...d.who.roles.filter((r) => doc.role_ids.includes(r.id)).map((r) => ({ ...r, name: tr(r.name) }))].map((x) => x.name), limited = doc.branch_ids.length + doc.role_ids.length > 0;
   const canAck = doc.status === "published" && shown.version === doc.current_version;
   return (
     <>

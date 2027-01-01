@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   if (!cronAllowed(req)) return new NextResponse("Unauthorized", { status: 401 });
   const days = Math.max(30, Number(process.env.RETENTION_DAYS ?? 90) || 90), count = (sql: string, p: unknown[] = []) => () => asService(async (db) => (await db.one<{ n: number }>(sql, p))!.n);
   const { out, failed } = await runJobs({
-    renewals: count("select app.run_renewals() n"), escalations: count("select app.run_escalations() n"), franchise: count("select app.run_franchise_housekeeping() n"), maintenance: count("select app.run_maintenance() n"),
+    renewals: count("select app.run_renewals() n"), escalations: count("select app.run_escalations() n"), franchise: count("select app.run_franchise_housekeeping() n"), maintenance: count("select app.run_maintenance() n"), skills: count("select app.remind_skills() n"),
     purged: count("select app.purge_closed_companies($1) n", [days]),   // closed companies past their retention period
     webhooks: () => deliverDue(100), reports: () => runDueReports(),
   });

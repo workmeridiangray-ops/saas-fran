@@ -38,7 +38,7 @@ export default async function Workspaces() {
         ))}
       </ul>
       <div className="mt-3 flex items-center justify-between text-sm">
-        <Link className="font-medium text-brand" href="/onboarding">{tr("Create another company")}</Link>
+        <span className="flex flex-wrap gap-3"><Link className="inline-flex min-h-touch items-center font-medium text-brand" href="/onboarding">{tr("Create another company")}</Link><Link className="inline-flex min-h-touch items-center font-medium text-brand" href="/join">{tr("Join a company")}</Link></span>
         <form action={signOut}><button className="font-medium text-brand">{tr("Sign out")}</button></form>
       </div>
     </main>

@@ -1,6 +1,7 @@
 "use server";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
+import { todayIn } from "@/lib/format";
 import { fail, run, str, uuid } from "@/lib/flash";
 import { parseItems, type TemplateItem } from "@/lib/rules/inspection";
 import { completeAs } from "@/lib/inspections-complete";
@@ -15,13 +16,49 @@ async function decide(f: FormData, aside: boolean) {
 }
 export async function keepResult(f: FormData) { return decide(f, false); }
 export async function setResultAside(f: FormData) { return decide(f, true); }
-export async function createTemplate(f: FormData) {
-  const ctx = await requireCtx();
-  return run("/inspections?tab=templates", "/inspections?tab=templates", "Inspection template saved.", async () => {
-    const name = str(f, "name"); if (name.length < 2) fail("Name the template.");
+/** A changed form is a new version: inspections already planned or done keep the questions they were given. */
+export async function publishForm(f: FormData) {
+  const ctx = await requireCtx(); const old = str(f, "id"), at = `/inspections/forms/${old || "new"}`;
+  return run(at, "/inspections?tab=templates", old ? "New version published. Inspections already planned keep the old questions." : "Inspection template saved.", async () => {
+    const name = str(f, "name"); if (name.length < 2 || name.length > 120) fail("Name the template.");
     let items: TemplateItem[]; try { items = parseItems(String(f.get("items") ?? "")); } catch (e) { return fail((e as Error).message); }
-    if (items.length === 0) fail("Add at least one item.");
-    await asUser(ctx.user.id, (db) => db.q("insert into inspection_templates(company_id, name, items) values ($1,$2,$3)", [ctx.companyId, name, JSON.stringify(items)]));
+    if (items.length === 0) fail("Add at least one item."); if (items.length > 200) fail("Keep an inspection to 200 questions or fewer.");
+    await asUser(ctx.user.id, async (db) => {
+      let family: string | null = null;
+      if (old) { const was = await db.one<{ family: string }>("update inspection_templates set status = 'archived' where id = $1 and company_id = $2 and status = 'active' returning family", [uuid(f, "id"), ctx.companyId]); if (!was) fail("Someone has already changed this form. Open it again from the list."); family = was!.family; }
+      await db.q("insert into inspection_templates(company_id, name, items, family) values ($1,$2,$3,coalesce($4, gen_random_uuid()))", [ctx.companyId, name, JSON.stringify(items), family]);
+    });
+  });
+}
+export async function retireForm(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id");
+  return run(`/inspections/forms/${id}`, "/inspections?tab=templates", "Form retired. Past inspections are kept.", async () => {
+    await asUser(ctx.user.id, async (db) => {
+      const n = (await db.one<{ n: number }>("select count(*)::int n from inspection_schedules s join inspection_templates t on t.id = s.template_id where s.active and t.family = (select family from inspection_templates where id = $1)", [id]))!.n;
+      if (n > 0) fail("A repeating inspection still uses this form. Pause it first.");
+      if (!(await db.q("update inspection_templates set status = 'archived' where id = $1 and status = 'active' returning id", [id])).length) fail("You can't change that form.");
+    });
+  });
+}
+
+const EVERY = ["week", "month", "quarter", "half", "year"], R = "/inspections?tab=repeating";
+export async function repeatInspection(f: FormData) {
+  const ctx = await requireCtx();
+  return run(R, R, "Saved. Each visit is planned ahead of its day.", async () => {
+    const branches = [...new Set(f.getAll("branch_ids").map(String).filter((u) => /^[0-9a-f-]{36}$/i.test(u)))], tpl = uuid(f, "template_id"), who = uuid(f, "inspector_id"), every = str(f, "every"), from = str(f, "start_on"), notice = Number(str(f, "notice_days"));
+    if (branches.length === 0) fail("Tick at least one branch."); if (!EVERY.includes(every)) fail("Choose how often it repeats.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || from < todayIn(ctx.company.timezone)) fail("The first visit must be today or later."); if (!Number.isInteger(notice) || notice < 0 || notice > 60) fail("Plan it between 0 and 60 days ahead.");
+    await asUser(ctx.user.id, async (db) => { for (const b of branches) await db.q("insert into inspection_schedules(company_id, branch_id, template_id, inspector_id, every, start_on, next_on, notice_days, created_by) values ($1,$2,$3,$4,$5,$6,$6,$7,$8)", [ctx.companyId, b, tpl, who, every, from, notice, ctx.user.id]); });
+  });
+}
+export async function pauseRepeat(f: FormData) { return setRepeat(f, false); }
+export async function resumeRepeat(f: FormData) { return setRepeat(f, true); }
+async function setRepeat(f: FormData, on: boolean) {
+  const ctx = await requireCtx(); const id = uuid(f, "id");
+  return run(R, R, on ? "Started again. It picks up at the next visit due." : "Paused. No more visits are planned until you start it again.", async () => {
+    // Starting again skips the visits that fell in the pause.
+    const n = await asUser(ctx.user.id, (db) => db.q("update inspection_schedules set active = $2, next_on = case when $2 and next_on < app.today(company_id) then app.next_visit(every, start_on, app.today(company_id) - 1) else next_on end where id = $1 returning id", [id, on]));
+    if (!n.length) fail("You can't change that.");
   });
 }
 

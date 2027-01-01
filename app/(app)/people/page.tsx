@@ -3,7 +3,7 @@ import Link from "next/link";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { guard } from "@/lib/guard";
-import { inviteExternal, inviteMember, revokeInvitation, updateMember } from "./actions";
+import { inviteExternal, inviteMember, letIn, newJoinCode, revokeInvitation, stopJoinCode, turnDown, updateMember } from "./actions";
 import { Field, FormCard, Select } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/forms";
 import { Flash } from "@/components/ui/flash";
@@ -23,6 +23,8 @@ export default async function People({ searchParams }: { searchParams: Promise<{
         where m.company_id = $1 order by m.status, p.display_name`, [ctx.companyId]),
     invites: await db.q<{ id: string; email: string; role: string; expires_at: string }>("select i.id, i.email, r.name role, i.expires_at from invitations i join roles r on r.id = i.role_id where i.company_id = $1 and i.status = 'pending' and i.expires_at > now() order by i.created_at desc", [ctx.companyId]),
     roles: await db.q<{ id: string; name: string }>("select id, name from roles where company_id = $1 order by name", [ctx.companyId]),
+    code: (await db.one<{ code: string }>("select code from join_codes where company_id = $1", [ctx.companyId]))?.code ?? null,
+    asking: await db.q<{ id: string; name: string; email: string; note: string; created_at: string }>("select id, name, email, note, created_at from public.join_queue($1)", [ctx.companyId]),
     suppliers: await db.q<{ id: string; name: string }>("select id, name from suppliers where company_id = $1 and status = 'approved' order by name", [ctx.companyId]),
     branches: await db.q<{ id: string; name: string }>("select id, name from branches where company_id = $1 and status <> 'closed' order by name", [ctx.companyId]),
     brands: await db.q<{ id: string; name: string }>("select id, name from brands where company_id = $1 and status = 'active' order by name", [ctx.companyId]),
@@ -49,6 +51,11 @@ export default async function People({ searchParams }: { searchParams: Promise<{
       <PageHeader title={tr("People & access")} description={tr("Roles decide what someone can do. Branch scope decides where.")}
         actions={<>{ctx.has("configure", "users") && <ButtonLink href="/people/sso">{tr("Single sign-on")}</ButtonLink>}{canInvite && <ButtonLink href="/import?kind=people">{tr("Import")}</ButtonLink>}<ButtonLink href="/people/roles">{tr("Manage roles")}</ButtonLink></>} />
       <Flash ok={ok} err={err} />
+      {canInvite && d.asking.length > 0 && <Panel title={tr("Asking to join ({0})", d.asking.length)} className="mb-3"><ul className="divide-y divide-line">{d.asking.map((a) => <li key={a.id} className="py-1.5">
+        <p className="text-sm"><span className="font-medium">{a.name}</span> <span className="text-muted">{a.email} · {fmtDate(a.created_at, ctx.company.timezone)}</span></p>{a.note && <p className="text-sm text-muted">“{a.note}”</p>}
+        <form className="mt-1 flex flex-wrap items-end gap-1"><input type="hidden" name="id" value={a.id} /><Select label={tr("Role for {0}", a.name)} name="role_id" options={roleOpts} defaultValue={d.roles.find((r) => r.name === "Employee")?.id} />
+          {d.branches.length > 0 && <details className="min-w-[12rem]"><summary className="inline-flex min-h-touch cursor-pointer items-center text-sm font-medium text-brand">{tr("Limit to branches")}</summary>{d.branches.map((b) => <label key={b.id} className="flex min-h-touch items-center gap-1 text-sm"><input type="checkbox" name="branch_ids" value={b.id} />{b.name}</label>)}</details>}
+          <SubmitButton formAction={letIn} pending="…">{tr("Let in")}<span className="sr-only"> {a.name}</span></SubmitButton><SubmitButton formAction={turnDown} variant="secondary" pending="…">{tr("Decline")}<span className="sr-only"> {a.name}</span></SubmitButton></form></li>)}</ul></Panel>}
       <TableWrap label={tr("Members")}>
         <thead><tr><Th>{tr("Person")}</Th><Th>{tr("Role")}</Th><Th>{tr("Scope")}</Th><Th num>{tr("Approval limit")}</Th><Th>{tr("Status")}</Th><Th><span className="sr-only">{tr("Edit")}</span></Th></tr></thead>
         <tbody>{d.members.map((m) => (
@@ -98,6 +105,11 @@ export default async function People({ searchParams }: { searchParams: Promise<{
             </form>
           </FormCard>
         )}
+        {canInvite && !ctx.company.isSample && <Panel title={tr("Code for staff")}>
+          <p className="text-sm text-muted">{tr("Put it on the staff notice board instead of inviting people one at a time. Whoever enters it can only ask to join: nobody gets in until you say so.")}</p>
+          {d.code && <p className="my-1.5 select-all font-mono text-xl font-semibold tracking-wider">{d.code.match(/.{4}/g)!.join("-")}</p>}
+          <form className="mt-1.5 flex flex-wrap gap-1"><SubmitButton formAction={newJoinCode} variant="secondary" pending="…">{d.code ? tr("Replace the code") : tr("Create a code")}</SubmitButton>{d.code && <SubmitButton formAction={stopJoinCode} variant="danger" pending="…">{tr("Stop using it")}</SubmitButton>}</form>
+          {d.code && <p className="mt-1 text-xs text-muted">{tr("They sign up, choose “Join a company”, and type it in.")}</p>}</Panel>}
         <Panel title={tr("Pending invitations")}>
           {d.invites.length === 0 ? <p className="text-sm text-muted">{tr("No pending invitations.")}</p> : (
             <ul className="divide-y divide-line">{d.invites.map((i) => (

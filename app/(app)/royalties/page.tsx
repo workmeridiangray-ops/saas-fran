@@ -1,3 +1,5 @@
+import { Pages } from "@/components/ui/Pages";
+import { pageOf, trim } from "@/lib/rules/table";
 import { loadLocale, pageTitle, tr } from "@/lib/t";
 import Link from "next/link";
 import { asUser } from "@/lib/db";
@@ -17,27 +19,28 @@ import { fmtDate, titleCase, todayIn } from "@/lib/format";
 export const generateMetadata = pageTitle("Sales & royalties");
 const TONE: Record<string, Tone> = { draft: "neutral", in_review: "info", approved: "ok", issued: "warn", void: "neutral" };
 
-export default async function Royalties({ searchParams }: { searchParams: Promise<{ tab?: string; branch?: string; day?: string; ok?: string; err?: string }> }) {
+export default async function Royalties({ searchParams }: { searchParams: Promise<{ tab?: string; page?: string; branch?: string; day?: string; ok?: string; err?: string }> }) {
   await loadLocale();
   const ctx = await requireCtx(); const all = ctx.has("view", "royalties"), denied = guard(ctx, all ? "royalties" : "sales", { module: "royalties", what: tr("sales and royalties") }); if (denied) return denied;
-  const sp = await searchParams, { branch, day, ok, err } = sp, tab = all ? sp.tab ?? "statements" : sp.tab === "sales" ? "sales" : "daily";   // those who only send sales see those two tabs
+  const sp = await searchParams, pg = pageOf(sp.page), { branch, day, ok, err } = sp, tab = all ? sp.tab ?? "statements" : sp.tab === "sales" ? "sales" : "daily";   // those who only send sales see those two tabs
   const m = (n: number | string) => formatMinor(Number(n), ctx.company.currency);
   const d = await asUser(ctx.user.id, async (db) => ({
     branches: await branchOptions(db, ctx.companyId),
     partners: await db.q<{ id: string; name: string }>("select id, name from franchise_partners where company_id = $1 and status = 'active' order by name", [ctx.companyId]),
     rules: await db.q<{ id: string; partner: string | null; version: number; type: string; rate_bp: number | null; fixed_minor: string | null; minimum_minor: string | null; effective_from: string; effective_to: string | null }>("select r.id, p.name partner, r.version, r.type, r.rate_bp, r.fixed_minor::text, r.minimum_minor::text, r.effective_from::text, r.effective_to::text from royalty_rules r left join franchise_partners p on p.id = r.partner_id where r.company_id = $1 order by p.name nulls first, r.effective_from desc", [ctx.companyId]),
-    sales: await db.q<{ id: string; branch: string; period: string; gross_minor: string; exclusions_minor: string; adjustments_minor: string; partner: string | null; stmt: string | null }>("select s.id, b.name branch, s.period::text, s.gross_minor, s.exclusions_minor, s.adjustments_minor, p.name partner, (select id::text from statements t where t.branch_id = s.branch_id and t.period = s.period and t.status <> 'void') stmt from sales_reports s join branches b on b.id = s.branch_id left join franchise_partners p on p.id = b.partner_id where s.company_id = $1 order by s.period desc, b.name limit 200", [ctx.companyId]),
-    statements: await db.q<{ id: string; number: string | null; period: string; status: string; royalty_minor: string; due_date: string | null; branch: string; partner: string; outstanding: string; disputed: boolean }>("select exists (select 1 from statement_disputes x where x.statement_id = s.id and x.status = 'open') disputed, s.id, s.number, s.period::text, s.status, s.royalty_minor, s.due_date::text, b.name branch, p.name partner, case when s.status = 'issued' then app.statement_outstanding(s.id) else s.royalty_minor end::text outstanding from statements s join branches b on b.id = s.branch_id join franchise_partners p on p.id = s.partner_id where s.company_id = $1 order by s.period desc, b.name limit 200", [ctx.companyId]),
+    sales: await db.q<{ id: string; branch: string; period: string; gross_minor: string; exclusions_minor: string; adjustments_minor: string; partner: string | null; stmt: string | null }>(`select s.id, b.name branch, s.period::text, s.gross_minor, s.exclusions_minor, s.adjustments_minor, p.name partner, (select id::text from statements t where t.branch_id = s.branch_id and t.period = s.period and t.status <> 'void') stmt from sales_reports s join branches b on b.id = s.branch_id left join franchise_partners p on p.id = b.partner_id where s.company_id = $1 order by s.period desc, b.name ${pg.sql}`, [ctx.companyId]),
+    statements: await db.q<{ id: string; number: string | null; period: string; status: string; royalty_minor: string; due_date: string | null; branch: string; partner: string; outstanding: string; disputed: boolean }>(`select exists (select 1 from statement_disputes x where x.statement_id = s.id and x.status = 'open') disputed, s.id, s.number, s.period::text, s.status, s.royalty_minor, s.due_date::text, b.name branch, p.name partner, case when s.status = 'issued' then app.statement_outstanding(s.id) else s.royalty_minor end::text outstanding from statements s join branches b on b.id = s.branch_id join franchise_partners p on p.id = s.partner_id where s.company_id = $1 order by s.period desc, b.name ${pg.sql}`, [ctx.companyId]),
     aged: await db.q<{ partner: string; current: string; d30: string; d60: string; d90: string; total: string }>(
       `select partner, coalesce(sum(owed) filter (where late <= 0),0)::text current, coalesce(sum(owed) filter (where late between 1 and 30),0)::text d30, coalesce(sum(owed) filter (where late between 31 and 60),0)::text d60, coalesce(sum(owed) filter (where late > 60),0)::text d90, sum(owed)::text total
          from (select p.name partner, app.statement_outstanding(s.id) owed, app.today(s.company_id) - s.due_date late from statements s join franchise_partners p on p.id = s.partner_id where s.company_id = $1 and s.status = 'issued') x where owed > 0 group by partner order by sum(owed) desc`, [ctx.companyId]),
-    payments: await db.q<{ id: string; partner: string; amount_minor: string; received_on: string; reference: string; allocated: string }>("select pp.id, p.name partner, pp.amount_minor, pp.received_on::text, pp.reference, coalesce((select sum(amount_minor) from payment_allocations a where a.payment_id = pp.id),0)::text allocated from partner_payments pp join franchise_partners p on p.id = pp.partner_id where pp.company_id = $1 order by pp.received_on desc limit 100", [ctx.companyId]),
+    payments: await db.q<{ id: string; partner: string; amount_minor: string; received_on: string; reference: string; allocated: string }>(`select pp.id, p.name partner, pp.amount_minor, pp.received_on::text, pp.reference, coalesce((select sum(amount_minor) from payment_allocations a where a.payment_id = pp.id),0)::text allocated from partner_payments pp join franchise_partners p on p.id = pp.partner_id where pp.company_id = $1 order by pp.received_on desc, pp.id ${pg.sql}`, [ctx.companyId]),
   }));
   const today = todayIn(ctx.company.timezone);
   const sum = (k: "current" | "d30" | "d60" | "d90") => d.aged.reduce((n, a) => n + Number(a[k]), 0), aged = { current: sum("current"), d30: sum("d30"), d60: sum("d60"), d90: sum("d90") };
   const tabLink = (k: string, l: string) => <Link key={k} href={`/royalties?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${tab === k ? "border-brand bg-brand-soft font-medium" : "border-line bg-surface hover:bg-sunken"}`}>{l}</Link>;
   const ruleText = (r: (typeof d.rules)[number]) => r.type === "fixed" ? tr("Fixed {0}", m(r.fixed_minor!)) : r.type === "percent" ? tr("{0}% of net sales", (r.rate_bp! / 100).toFixed(2)) : tr("{0}% of net sales, minimum {1}", (r.rate_bp! / 100).toFixed(2), m(r.minimum_minor!));
   const month = todayIn(ctx.company.timezone).slice(0, 7);
+  const moreSales = trim(d.sales), moreStatements = trim(d.statements), morePaid = trim(d.payments);
   return (
     <>
       <PageHeader title={tr("Sales & royalties")} description={all ? tr("Franchise partners pay your brand. This is separate from your own SaaS subscription.") : tr("Send what each day and month took at your branch.")} actions={<>{ctx.has("export", "royalties") && <ButtonLink href="/royalties/accounting">{tr("Accounting export")}</ButtonLink>}{ctx.has("create", "sales") && <ButtonLink href={tab === "daily" ? "/import?kind=daily" : "/import?kind=sales"}>{tab === "daily" ? tr("Import from a till") : tr("Import past sales")}</ButtonLink>}</>} /><Flash ok={ok} err={err} />
@@ -74,6 +77,7 @@ export default async function Royalties({ searchParams }: { searchParams: Promis
           <div className="grid gap-2 sm:grid-cols-3"><Field label={tr("Rate %")} name="rate" inputMode="decimal" /><Field label={tr("Minimum")} name="minimum" inputMode="decimal" /><Field label={tr("Fixed fee")} name="fixed" inputMode="decimal" /></div>
           <div className="grid gap-2 sm:grid-cols-2"><Field label={tr("Effective from")} name="from" type="date" required /><Field label={tr("Until (optional)")} name="to" type="date" /></div><SubmitButton pending={tr("Saving…")}>{tr("Add rule")}</SubmitButton></form></FormCard> : <Alert tone="info" title={tr("You can view rules but not change them")} />}
       </div>)}
+      {["statements", "sales", "payments"].includes(tab) && <Pages path="/royalties" keep={{ tab }} n={pg.n} shown={(tab === "sales" ? d.sales : tab === "payments" ? d.payments : d.statements).length} more={(tab === "sales" ? moreSales : tab === "payments" ? morePaid : moreStatements)} />}
     </>
   );
 }

@@ -18,3 +18,5 @@ export function zonedToIso(local: string, tz: string): string {
 }
 /** Today's date (YYYY-MM-DD) where the company is, which near midnight is not the server's date. */
 export const todayIn = (timeZone: string, now = new Date()) => now.toLocaleDateString("en-CA", { timeZone });
+/** The short name of a weekday, 1 (Monday) to 7 (Sunday). */
+export const weekday = (n: number) => new Date(Date.UTC(2024, 0, n)).toLocaleDateString(dateLocale(), { weekday: "short", timeZone: "UTC" });

@@ -1,7 +1,9 @@
 "use server";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
-import { fail, run, str, uuid } from "@/lib/flash";
+import { redirect } from "next/navigation";
+import { bulkResult, eachOne, idsOf, safeBack } from "@/lib/bulk";
+import { attempt, fail, run, str, uuid } from "@/lib/flash";
 import { zonedToIso } from "@/lib/format";
 import { loadFields } from "@/lib/studio";
 import { parseCustom } from "@/lib/rules/studio";
@@ -57,4 +59,20 @@ export async function removeTaskNeed(f: FormData) {
   return run(`/tasks/${id}`, `/tasks/${id}`, "Removed. It no longer waits for that task.", async () => {
     if ((await asUser(ctx.user.id, (db) => db.q("delete from task_needs where task_id = $1 and needs_id = $2 returning task_id", [id, uuid(f, "needs_id")]))).length === 0) fail("You can't update that task.");
   });
+}
+
+/** The same change to several tasks. Each goes through the same rules as on its own page: proof, waiting tasks, who may edit it. */
+export async function changeTasks(f: FormData) {
+  const ctx = await requireCtx(); const ids = idsOf(f.getAll("id").map(String)), back = safeBack(str(f, "back"), "/tasks"), err = `/tasks/bulk?${new URLSearchParams([["back", back], ...ids.map((i) => ["id", i])])}`;
+  let to = "";
+  await attempt(err, async () => {
+    const status = str(f, "status"), who = str(f, "assignee_id"), priority = str(f, "priority"), due = str(f, "due");
+    if (ids.length === 0) fail("Nothing was chosen. Go back and tick some rows."); if (!status && !who && !priority && !due) fail("Choose at least one thing to change.");
+    if (status && !["open", "in_progress", "blocked", "done", "cancelled"].includes(status)) fail("Unknown status."); if (priority && !["low", "normal", "high", "urgent"].includes(priority)) fail("Unknown priority."); if (who && who !== "none" && !/^[0-9a-f-]{36}$/i.test(who)) fail("A required choice is missing."); if (due && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(due)) fail("Give the date and the time.");
+    const r = await eachOne(ctx.user.id, ids, `update tasks t set status = coalesce(nullif($2, ''), t.status), assignee_id = case $3 when '' then t.assignee_id when 'none' then null else $3::uuid end, priority = coalesce(nullif($4, ''), t.priority),
+      due_at = case when $5 = '' then t.due_at else $5::timestamp at time zone coalesce((select timezone from branches where id = t.branch_id), $6) end where t.id = $1 returning t.id`, [status, who, priority, due, ctx.company.timezone], "You can't change that one.");
+    if (who && who !== "none" && who !== ctx.user.id && r.done > 0) await asUser(ctx.user.id, (db) => db.q("insert into notifications(company_id, user_id, title, body, href) values ($1,$2,$3,'','/tasks?filter=mine')", [ctx.companyId, who, r.done === 1 ? "A task was given to you" : `${r.done} tasks were given to you`]));
+    to = bulkResult("/tasks", back, r, "tasks");
+  });
+  redirect(to);
 }

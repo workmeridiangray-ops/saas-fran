@@ -3,8 +3,8 @@ import { asService } from "@/lib/db";
 
 /** The background jobs, and how long one may be quiet before something is wrong with the scheduler. */
 export const JOBS: Record<string, { label: string; quietMinutes: number }> = {
-  webhooks: { label: "Webhooks", quietMinutes: 10 }, tasks: { label: "Repeating tasks", quietMinutes: 10 }, mail: { label: "Emails that failed", quietMinutes: 10 },
-  renewals: { label: "Renewals and invoices", quietMinutes: 26 * 60 }, escalations: { label: "Escalations", quietMinutes: 26 * 60 }, franchise: { label: "Agreement and licence reminders", quietMinutes: 26 * 60 }, maintenance: { label: "Equipment servicing", quietMinutes: 26 * 60 }, purged: { label: "Closed companies deleted", quietMinutes: 26 * 60 }, reports: { label: "Scheduled reports", quietMinutes: 26 * 60 },
+  webhooks: { label: "Webhooks", quietMinutes: 10 }, tasks: { label: "Repeating tasks", quietMinutes: 10 }, visits: { label: "Repeating inspections", quietMinutes: 10 }, mail: { label: "Emails that failed", quietMinutes: 10 },
+  renewals: { label: "Renewals and invoices", quietMinutes: 26 * 60 }, escalations: { label: "Escalations", quietMinutes: 26 * 60 }, franchise: { label: "Agreement and licence reminders", quietMinutes: 26 * 60 }, maintenance: { label: "Equipment servicing", quietMinutes: 26 * 60 }, skills: { label: "Skills to check again", quietMinutes: 26 * 60 }, purged: { label: "Closed companies deleted", quietMinutes: 26 * 60 }, reports: { label: "Scheduled reports", quietMinutes: 26 * 60 },
 };
 export const cronAllowed = (req: Request) => { const secret = process.env.CRON_SECRET ?? "", got = (req.headers.get("authorization") ?? "").replace(/^Bearer /, ""); return secret.length >= 16 && got.length === secret.length && timingSafeEqual(Buffer.from(got), Buffer.from(secret)); };
 

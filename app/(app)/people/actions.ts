@@ -2,7 +2,7 @@
 import { asService, asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
 import { fail, run, str, uuid } from "@/lib/flash";
-import { sendInvitation } from "@/lib/invitations";
+import { checkSeat, joinFrom, sendInvitation } from "@/lib/invitations";
 import { issueToken } from "@/lib/auth/tokens";
 import { link, sendMail } from "@/lib/mail";
 import { ACTIONS, RESOURCES } from "@/lib/rules/permissions";
@@ -14,11 +14,7 @@ export async function inviteMember(f: FormData) {
   return run("/people", "/people", `Invitation sent to ${email}.`, async () => {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail("Enter a valid email address.");
     const inv = await asUser(ctx.user.id, async (db) => {
-      const plan = await db.one<{ max_users: number | null }>("select max_users from app.current_plan($1)", [ctx.companyId]);
-      if (plan?.max_users !== null && plan?.max_users !== undefined) {
-        const u = (await db.one<{ users: number; pending_invites: number }>("select users, pending_invites from public.company_usage($1)", [ctx.companyId]))!; const used = u.users + u.pending_invites;
-        if (used >= plan.max_users) fail(`Your plan includes ${plan.max_users} users and you've reached it. Upgrade the plan to invite more people.`);
-      }
+      await checkSeat(db, ctx.companyId);
       await db.q("update invitations set status = 'expired' where company_id = $1 and email = $2 and status = 'pending' and expires_at < now()", [ctx.companyId, email]);
       return (await db.one<{ id: string }>("insert into invitations(company_id, email, role_id, branch_ids, brand_ids, region_ids, invited_by) values ($1,$2,$3,$4,$5,$6,$7) returning id", [ctx.companyId, email, roleId, branches, brands, regions, ctx.user.id]))!.id;
     });
@@ -91,4 +87,31 @@ export async function inviteExternal(f: FormData) {
     const token = await issueToken("invitation", null, "7 days", { invitation_id: inv, company_id: ctx.companyId });
     await sendMail(email, (tr) => [tr("{0} has given you portal access", ctx.company.name), tr("{0} invited you to the {1} portal as {2}.\n\nAccept: {3}\n\nThis link works for 7 days.", ctx.user.displayName || ctx.user.email, ctx.company.name, tr(kind === "auditor" ? "an auditor" : kind === "supplier" ? "a supplier" : "a contractor"), link(`/invite/${token}`))]);
   });
+}
+
+/** The code to hand to staff. A new one stops the old one working. */
+export async function newJoinCode() { return joinCode(true); }
+export async function stopJoinCode() { return joinCode(false); }
+async function joinCode(on: boolean) {
+  const ctx = await requireCtx();
+  return run("/people", "/people", on ? "Here is the code. Anyone you give it to can ask to join; you still decide." : "The code no longer works.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.set_join_code($1, $2)", [ctx.companyId, on])); });
+}
+/** Saying yes goes through an invitation, so every rule about who may give which access applies here too. */
+export async function letIn(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id"), role = uuid(f, "role_id"), branches = f.getAll("branch_ids").map(String).filter((b) => /^[0-9a-f-]{36}$/i.test(b));
+  return run("/people", "/people", "They're in. We've emailed them.", async () => {
+    const { inv, who } = await asUser(ctx.user.id, async (db) => {
+      await checkSeat(db, ctx.companyId);
+      const who = (await db.q<{ id: string; user_id: string; email: string }>("select id, user_id, email from public.join_queue($1)", [ctx.companyId])).find((x) => x.id === id); if (!who) return fail("That request was already answered.");
+      await db.q("update invitations set status = 'revoked' where company_id = $1 and email = $2 and status = 'pending'", [ctx.companyId, who.email]);
+      return { who, inv: (await db.one<{ id: string }>("insert into invitations(company_id, email, role_id, branch_ids, invited_by) values ($1,$2,$3,$4,$5) returning id", [ctx.companyId, who.email, role, branches, ctx.user.id]))!.id };
+    });
+    try { await asService(async (db) => { await joinFrom(db, inv, ctx.companyId, { id: who.user_id, email: who.email }); await db.q("update join_requests set status = 'approved', decided_by = $2, decided_at = now() where id = $1 and status = 'pending'", [id, ctx.user.id]); }, ctx.user.id); }
+    catch (e) { await asUser(ctx.user.id, (db) => db.q("update invitations set status = 'revoked' where id = $1", [inv])); throw e; }
+    await sendMail(who.email, (tr) => [tr("You can now open {0}", ctx.company.name), tr("Your request to join {0} was accepted.\n\nOpen it here: {1}", ctx.company.name, link("/workspaces"))]);
+  });
+}
+export async function turnDown(f: FormData) {
+  const ctx = await requireCtx(); const id = uuid(f, "id");
+  return run("/people", "/people", "Request declined.", async () => { await asUser(ctx.user.id, (db) => db.q("select public.decide_join($1, false)", [id])); });
 }

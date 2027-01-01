@@ -1,3 +1,5 @@
+import { Pages } from "@/components/ui/Pages";
+import { pageOf, trim } from "@/lib/rules/table";
 import { loadLocale, pageTitle, tr } from "@/lib/t";
 import Link from "next/link";
 import { asUser } from "@/lib/db";
@@ -14,21 +16,22 @@ import { fmtDate, titleCase } from "@/lib/format";
 export const generateMetadata = pageTitle("Purchasing");
 const TONE: Record<string, Tone> = { draft: "neutral", submitted: "info", approved: "ok", rejected: "danger", ordered: "info", closed: "ok", cancelled: "neutral", sent: "info", partially_received: "warn", received: "ok" };
 
-export default async function Purchasing({ searchParams }: { searchParams: Promise<{ tab?: string; ok?: string; err?: string }> }) {
+export default async function Purchasing({ searchParams }: { searchParams: Promise<{ tab?: string; page?: string; ok?: string; err?: string }> }) {
   await loadLocale();
   const ctx = await requireCtx(); const denied = guard(ctx, "purchasing", { module: "purchasing", what: tr("purchasing") }); if (denied) return denied;
-  const { tab = "requisitions", ok, err } = await searchParams;
+  const { tab = "requisitions", page, ok, err } = await searchParams, pg = pageOf(page);
   const money = (n: number | string) => formatMinor(Number(n), ctx.company.currency);
   const d = await asUser(ctx.user.id, async (db) => ({
-    reqs: tab === "requisitions" ? await db.q<{ id: string; number: string; status: string; total_minor: string; branch: string; supplier: string; created_at: string }>("select r.id, r.number, r.status, r.total_minor, b.name branch, s.name supplier, r.created_at from requisitions r join branches b on b.id = r.branch_id join suppliers s on s.id = r.supplier_id where r.company_id = $1 order by r.created_at desc limit 200", [ctx.companyId]) : [],
-    orders: tab === "orders" ? await db.q<{ id: string; number: string; status: string; total_minor: string; branch: string; supplier: string; created_at: string; recv: string }>("select o.id, o.number, o.status, o.total_minor, b.name branch, s.name supplier, o.created_at, (select round(100 * coalesce(sum(qty_received),0) / nullif(sum(qty_ordered),0)) from po_lines l where l.po_id = o.id) recv from purchase_orders o join branches b on b.id = o.branch_id join suppliers s on s.id = o.supplier_id where o.company_id = $1 order by o.created_at desc limit 200", [ctx.companyId]) : [],
-    quotes: tab === "quotes" ? await db.q<{ id: string; number: string; title: string; status: string; needed_by: string | null; asked: number; got: number }>("select r.id, r.number, r.title, r.status, r.needed_by, (select count(*)::int from quotes q where q.request_id = r.id) asked, (select count(*)::int from quotes q where q.request_id = r.id and q.amount_minor is not null) got from quote_requests r where r.company_id = $1 order by r.created_at desc limit 200", [ctx.companyId]) : [],
-    bills: tab === "invoices" ? await db.q<{ id: string; po_id: string; number: string; po: string; supplier: string; amount_minor: string; invoice_date: string; status: string }>("select i.id, i.po_id, i.number, o.number po, s.name supplier, i.amount_minor, i.invoice_date, i.status from supplier_invoices i join purchase_orders o on o.id = i.po_id join suppliers s on s.id = i.supplier_id where i.company_id = $1 order by (i.status = 'submitted') desc, i.created_at desc limit 200", [ctx.companyId]) : [],
+    reqs: tab === "requisitions" ? await db.q<{ id: string; number: string; status: string; total_minor: string; branch: string; supplier: string; created_at: string }>(`select r.id, r.number, r.status, r.total_minor, b.name branch, s.name supplier, r.created_at from requisitions r join branches b on b.id = r.branch_id join suppliers s on s.id = r.supplier_id where r.company_id = $1 order by r.created_at desc ${pg.sql}`, [ctx.companyId]) : [],
+    orders: tab === "orders" ? await db.q<{ id: string; number: string; status: string; total_minor: string; branch: string; supplier: string; created_at: string; recv: string }>(`select o.id, o.number, o.status, o.total_minor, b.name branch, s.name supplier, o.created_at, (select round(100 * coalesce(sum(qty_received),0) / nullif(sum(qty_ordered),0)) from po_lines l where l.po_id = o.id) recv from purchase_orders o join branches b on b.id = o.branch_id join suppliers s on s.id = o.supplier_id where o.company_id = $1 order by o.created_at desc ${pg.sql}`, [ctx.companyId]) : [],
+    quotes: tab === "quotes" ? await db.q<{ id: string; number: string; title: string; status: string; needed_by: string | null; asked: number; got: number }>(`select r.id, r.number, r.title, r.status, r.needed_by, (select count(*)::int from quotes q where q.request_id = r.id) asked, (select count(*)::int from quotes q where q.request_id = r.id and q.amount_minor is not null) got from quote_requests r where r.company_id = $1 order by r.created_at desc ${pg.sql}`, [ctx.companyId]) : [],
+    bills: tab === "invoices" ? await db.q<{ id: string; po_id: string; number: string; po: string; supplier: string; amount_minor: string; invoice_date: string; status: string }>(`select i.id, i.po_id, i.number, o.number po, s.name supplier, i.amount_minor, i.invoice_date, i.status from supplier_invoices i join purchase_orders o on o.id = i.po_id join suppliers s on s.id = i.supplier_id where i.company_id = $1 order by (i.status = 'submitted') desc, i.created_at desc ${pg.sql}`, [ctx.companyId]) : [],
     perf: tab === "performance" ? await db.q<{ supplier_id: string; name: string; orders: number; spend_minor: string; complete: number; avg_days: string | null; promised: number; on_time: number; received: string; rejected: string; returned: string; open_returns: number }>("select * from public.supplier_performance($1)", [ctx.companyId]) : [],
     suppliers: tab === "suppliers" ? await db.q<{ id: string; name: string; contact_email: string | null; items: string }>("select s.id, s.name, s.contact_email, (select count(*) from catalog_items i where i.supplier_id = s.id and i.status='active') items from suppliers s where s.company_id = $1 and s.status <> 'archived' order by s.name", [ctx.companyId]) : [],
     items: tab === "suppliers" ? await db.q<{ sku: string; name: string; unit: string; unit_price_minor: string; tax_bp: number; supplier: string }>("select i.sku, i.name, i.unit, i.unit_price_minor, i.tax_bp, s.name supplier from catalog_items i join suppliers s on s.id = i.supplier_id where i.company_id = $1 and i.status='active' order by s.name, i.name", [ctx.companyId]) : [],
   }));
   const tabLink = (k: string, l: string) => <Link key={k} href={`/purchasing?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${tab === k ? "border-brand bg-brand-soft font-medium" : "border-line bg-surface hover:bg-sunken"}`}>{l}</Link>;
+  const more = trim(d.reqs, d.orders, d.quotes, d.bills);
   return (
     <>
       <PageHeader title={tr("Purchasing")} description={tr("Request, approve, order and receive, with partial deliveries and discrepancies recorded.")}
@@ -59,6 +62,7 @@ export default async function Purchasing({ searchParams }: { searchParams: Promi
             <Select label={tr("Supplier")} name="supplier_id" options={d.suppliers.map((s) => ({ value: s.id, label: s.name }))} /><div className="grid grid-cols-2 gap-2"><Field label={tr("Code")} name="sku" required /><Field label={tr("Unit")} name="unit" defaultValue="each" /></div>
             <Field label={tr("Item name")} name="name" required /><div className="grid grid-cols-2 gap-2"><Field label={tr("Price ({0})", ctx.company.currency)} name="price" inputMode="decimal" required hint={tr("Exact amount, for example 40.00")} /><Field label={tr("Tax %")} name="tax" inputMode="decimal" defaultValue="0" /></div><SubmitButton pending={tr("Adding…")}>{tr("Add item")}</SubmitButton></form></FormCard>}
         </div>)}
+      {["requisitions", "orders", "quotes", "invoices"].includes(tab) && <Pages path="/purchasing" keep={{ tab }} n={pg.n} shown={d.reqs.length + d.orders.length + d.quotes.length + d.bills.length} more={more} />}
     </>
   );
 }

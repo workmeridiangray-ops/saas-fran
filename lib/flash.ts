@@ -17,6 +17,10 @@ export async function run(errPath: string, okPath: string, okMsg: string, fn: ()
   }
   redirect(err ? withParam(errPath, "err", err) : withParam(dest, "ok", okMsg));
 }
+/** Like `run`, but goes nowhere when it works, for actions that decide for themselves what to show next. */
+export async function attempt(errPath: string, fn: () => Promise<void>): Promise<void> {
+  let err: string | null = null; try { await fn(); } catch (e) { err = e instanceof UserError ? e.message : friendly(e); } if (err) redirect(withParam(errPath, "err", err));
+}
 /** A validation problem we raised ourselves; the message is already user-ready. */
 export class UserError extends Error {}
 export const fail = (msg: string): never => { throw new UserError(msg); };

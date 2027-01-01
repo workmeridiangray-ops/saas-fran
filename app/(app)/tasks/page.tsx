@@ -7,17 +7,20 @@ import { Flash } from "@/components/ui/flash";
 import { Button, ButtonLink, PageHeader, SortTh, StateMessage, Status, TableWrap, Td, type Tone } from "@/components/ui";
 import { fmtDateTime, titleCase } from "@/lib/format";
 import { Columns } from "@/components/ui/Columns";
-import { hidden, orderBy } from "@/lib/rules/table";
+import { hidden, orderBy, pageOf, trim } from "@/lib/rules/table";
+import { Pages } from "@/components/ui/Pages";
+import { BulkBar, PickAll } from "@/components/ui/Bulk";
+import { Peek, PeekLink } from "@/components/ui/Peek";
 import { SavedViews } from "@/components/ui/SavedViews";
 import { Board } from "./Board";
 
 export const generateMetadata = pageTitle("Tasks");
 const TONE: Record<string, Tone> = { open: "info", in_progress: "info", blocked: "warn", done: "ok", cancelled: "neutral" };
 
-export default async function Tasks({ searchParams }: { searchParams: Promise<{ filter?: string; view?: string; status?: string; q?: string; sort?: string; hide?: string | string[]; ok?: string; err?: string }> }) {
+export default async function Tasks({ searchParams }: { searchParams: Promise<{ filter?: string; view?: string; status?: string; q?: string; sort?: string; hide?: string | string[]; page?: string; peek?: string; ok?: string; err?: string }> }) {
   await loadLocale();
   const ctx = await requireCtx(); const denied = guard(ctx, "tasks", { module: "tasks", what: tr("tasks") }); if (denied) return denied;
-  const { filter = "all", view = "list", status = "", q = "", sort = "", hide, ok, err } = await searchParams, off = hidden(hide, ["branch", "assignee", "due", "priority"]);
+  const { filter = "all", view = "list", status = "", q = "", sort = "", hide, page, peek, ok, err } = await searchParams, pg = pageOf(page), may = ctx.has("edit", "tasks"), off = hidden(hide, ["branch", "assignee", "due", "priority"]);
   const order = orderBy(sort, { task: "lower(t.title)", branch: "b.name", assignee: "lower(coalesce(nullif(p.display_name,''), p.email))", due: "t.due_at", priority: "array_position(array['low','normal','high','urgent'], t.priority)", status: "array_position(array['open','in_progress','blocked','done','cancelled'], t.status)" }, "(t.status in ('done','cancelled')), t.due_at nulls last, t.created_at desc");
   const rows = await asUser(ctx.user.id, (db) => db.q<{ id: string; title: string; status: string; priority: string; due_at: string | null; branch: string | null; tz: string | null; assignee: string | null; mine: boolean }>(
     `select t.id, t.title, t.status, t.priority, t.due_at, b.name branch, b.timezone tz, coalesce(nullif(p.display_name,''), p.email) assignee, t.assignee_id = $2 mine
@@ -25,10 +28,14 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
       where t.company_id = $1
         and ($3 = 'all' or ($3 = 'mine' and t.assignee_id = $2) or ($3 = 'overdue' and t.status in ('open','in_progress','blocked') and t.due_at < now()))
         and ($4 = '' or t.status = $4) and ($5 = '' or t.title ilike '%'||$5||'%')
-      order by ${order} limit 300`, [ctx.companyId, ctx.user.id, filter, status, q]));
+      order by ${order}, t.id ${view === "board" ? "limit 300" : pg.sql}`, [ctx.companyId, ctx.user.id, filter, status, q]));
+  const more = view !== "board" && trim(rows);
   const keep = new URLSearchParams({ ...(filter !== "all" && { filter }), ...(status && { status }), ...(q && { q }), ...(sort && { sort }), ...(off.length > 0 && { hide: off.join(",") }) });
   const sortHref = (v: string) => { const u = new URLSearchParams(keep); u.set("sort", v); return `/tasks?${u}`; }, on = (c: string) => !off.includes(c), head = (k: string, l: string) => <SortTh k={k} sort={sort} href={sortHref}>{l}</SortTh>;
   const tab = (f: string, label: string) => <Link key={f} href={`/tasks?filter=${f}`} aria-current={filter === f ? "page" : undefined} className={`inline-flex min-h-touch items-center rounded-md border px-2 text-sm ${filter === f ? "border-brand bg-brand-soft font-medium" : "border-line bg-surface hover:bg-sunken"}`}>{label}</Link>;
+  const here = (id?: string) => { const u = new URLSearchParams(keep); if (pg.n > 1) u.set("page", String(pg.n)); if (id) u.set("peek", id); return `/tasks${u.size ? `?${u}` : ""}`; };
+  const seen = view !== "board" && /^[0-9a-f-]{36}$/i.test(peek ?? "") ? await asUser(ctx.user.id, (db) => db.one<{ id: string; title: string; description: string; status: string; priority: string; due_at: string | null; tz: string | null; branch: string | null; assignee: string | null; notes: string; last: string | null }>(
+    "select t.id, t.title, t.description, t.status, t.priority, t.due_at, b.timezone tz, b.name branch, coalesce(nullif(p.display_name,''), p.email) assignee, (select count(*) from task_comments c where c.task_id = t.id) notes, (select c.body from task_comments c where c.task_id = t.id order by c.created_at desc limit 1) last from tasks t left join branches b on b.id = t.branch_id left join profiles p on p.id = t.assignee_id where t.id = $1 and t.company_id = $2", [peek, ctx.companyId])) : null;
   return (
     <>
       <PageHeader title={ctx.terms.task?.plural ?? tr("Tasks")} description={tr("Work assigned across the network. Deadlines show in each branch's own time zone.")}
@@ -44,13 +51,15 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
       </div>
       <div className="mb-2 flex gap-1" role="group" aria-label={tr("Show as")}>{([["list", tr("List")], ["board", tr("Board")]] as const).map(([v, l]) => <Link key={v} href={`/tasks?${new URLSearchParams({ filter, ...(q && { q }), ...(status && { status }), ...(v === "board" && { view: v }) })}`} aria-current={(view === "board" ? "board" : "list") === v ? "true" : undefined} className={`inline-flex min-h-touch items-center rounded-md px-1.5 text-sm ${(view === "board" ? "board" : "list") === v ? "bg-brand-soft font-medium" : "text-brand"}`}>{l}</Link>)}{view !== "board" && <Columns path="/tasks" keep={keep} all={[["branch", tr("Branch")], ["assignee", tr("Assignee")], ["due", tr("Due")], ["priority", tr("Priority")]]} off={off} />}</div>
       {rows.length > 0 && view === "board" ? <Board rows={rows} zone={ctx.company.timezone} canMove={ctx.has("edit", "tasks")} /> : rows.length === 0 ? <StateMessage title={filter === "all" && !q && !status ? tr("No tasks yet") : tr("No tasks match")} actions={ctx.has("create", "tasks") ? <ButtonLink href="/tasks/new" variant="primary">{tr("Create a task")}</ButtonLink> : undefined}>{tr("Tasks track who does what by when, with comments and optional proof of completion.")}</StateMessage> : (
-        <TableWrap label={tr("Tasks")}><thead><tr>{head("task", tr("Task"))}{on("branch") && head("branch", tr("Branch"))}{on("assignee") && head("assignee", tr("Assignee"))}{on("due") && head("due", tr("Due"))}{on("priority") && head("priority", tr("Priority"))}{head("status", tr("Status"))}</tr></thead>
+        <>{may && <BulkBar action="/tasks/bulk" back={here()} />}<TableWrap label={tr("Tasks")}><thead><tr>{may && <PickAll />}{head("task", tr("Task"))}{on("branch") && head("branch", tr("Branch"))}{on("assignee") && head("assignee", tr("Assignee"))}{on("due") && head("due", tr("Due"))}{on("priority") && head("priority", tr("Priority"))}{head("status", tr("Status"))}</tr></thead>
           <tbody>{rows.map((t) => {
             const overdue = t.due_at && new Date(t.due_at) < new Date() && !["done", "cancelled"].includes(t.status);
-            return <tr key={t.id} className="hover:bg-canvas"><Td><Link href={`/tasks/${t.id}`} className="font-medium text-brand">{t.title}</Link></Td>{on("branch") && <Td>{t.branch ?? tr("Company")}</Td>}{on("assignee") && <Td>{t.assignee ?? <span className="text-muted">{tr("Unassigned")}</span>}{t.mine && <span className="ml-1 text-xs text-muted">{tr("(you)")}</span>}</Td>}
+            return <tr key={t.id} className="hover:bg-canvas">{may && <Td><label className="inline-flex min-h-touch min-w-touch items-center justify-center"><input type="checkbox" form="bulk" name="id" value={t.id} /><span className="sr-only">{tr("Choose {0}", t.title)}</span></label></Td>}<Td><Link href={`/tasks/${t.id}`} className="font-medium text-brand">{t.title}</Link><PeekLink href={here(t.id)} name={t.title} /></Td>{on("branch") && <Td>{t.branch ?? tr("Company")}</Td>}{on("assignee") && <Td>{t.assignee ?? <span className="text-muted">{tr("Unassigned")}</span>}{t.mine && <span className="ml-1 text-xs text-muted">{tr("(you)")}</span>}</Td>}
               {on("due") && <Td>{fmtDateTime(t.due_at, t.tz ?? ctx.company.timezone)}{overdue && <> <Status tone="danger">{tr("Overdue")}</Status></>}</Td>}{on("priority") && <Td>{tr(titleCase(t.priority))}</Td>}<Td><Status tone={TONE[t.status] ?? "neutral"}>{tr(titleCase(t.status))}</Status></Td></tr>;
-          })}</tbody></TableWrap>
+          })}</tbody></TableWrap><Pages path="/tasks" keep={keep} n={pg.n} shown={rows.length} more={more} /></>
       )}
+      {seen && <Peek title={seen.title} close={here()} open={`/tasks/${seen.id}`} facts={[[tr("Status"), <Status key="s" tone={TONE[seen.status] ?? "neutral"}>{tr(titleCase(seen.status))}</Status>], [tr("Branch"), seen.branch ?? tr("Company")], [tr("Assignee"), seen.assignee ?? tr("Unassigned")], [tr("Due"), fmtDateTime(seen.due_at, seen.tz ?? ctx.company.timezone)], [tr("Priority"), tr(titleCase(seen.priority))], [tr("Comments"), seen.notes]]}>
+        <p className="whitespace-pre-wrap text-sm">{seen.description || tr("No details.")}</p>{seen.last && <p className="mt-2 border-t border-line pt-2 text-sm"><span className="block text-xs text-muted">{tr("Latest comment")}</span>{seen.last}</p>}</Peek>}
     </>
   );
 }

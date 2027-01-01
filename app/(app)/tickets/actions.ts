@@ -1,7 +1,9 @@
 "use server";
 import { asUser } from "@/lib/db";
 import { requireCtx } from "@/lib/ctx";
-import { fail, run, str, uuid } from "@/lib/flash";
+import { redirect } from "next/navigation";
+import { bulkResult, eachOne, idsOf, safeBack } from "@/lib/bulk";
+import { attempt, fail, run, str, uuid } from "@/lib/flash";
 import { loadFields } from "@/lib/studio";
 import { parseCustom } from "@/lib/rules/studio";
 
@@ -58,4 +60,19 @@ export async function saveSla(f: FormData) {
       }
     });
   });
+}
+
+export async function changeTickets(f: FormData) {
+  const ctx = await requireCtx(); const ids = idsOf(f.getAll("id").map(String)), back = safeBack(str(f, "back"), "/tickets"), err = `/tickets/bulk?${new URLSearchParams([["back", back], ...ids.map((i) => ["id", i])])}`;
+  let to = "";
+  await attempt(err, async () => {
+    const status = str(f, "status"), who = str(f, "assignee_id"), priority = str(f, "priority"), resolution = str(f, "resolution"), over = status === "resolved" || status === "closed";
+    if (ids.length === 0) fail("Nothing was chosen. Go back and tick some rows."); if (!status && !who && !priority) fail("Choose at least one thing to change.");
+    if (status && !["open", "in_progress", "resolved", "closed"].includes(status)) fail("Unknown status."); if (priority && !["low", "normal", "high", "urgent"].includes(priority)) fail("Unknown priority."); if (who && who !== "none" && !/^[0-9a-f-]{36}$/i.test(who)) fail("A required choice is missing."); if (over && resolution.length < 3) fail("Say how they were resolved.");
+    const r = await eachOne(ctx.user.id, ids, `update tickets set status = coalesce(nullif($2, ''), status), assignee_id = case $3 when '' then assignee_id when 'none' then null else $3::uuid end, priority = coalesce(nullif($4, ''), priority),
+      resolution = case when $2 in ('resolved','closed') then $5 else resolution end, resolved_at = case when $2 in ('resolved','closed') then now() when $2 in ('open','in_progress') then null else resolved_at end where id = $1 returning id`, [status, who, priority, resolution], "You can't change that one.");
+    if (who && who !== "none" && who !== ctx.user.id && r.done > 0) await asUser(ctx.user.id, (db) => db.q("insert into notifications(company_id, user_id, title, body, href) values ($1,$2,$3,'','/tickets')", [ctx.companyId, who, r.done === 1 ? "A ticket was given to you" : `${r.done} tickets were given to you`]));
+    to = bulkResult("/tickets", back, r, "tickets");
+  });
+  redirect(to);
 }

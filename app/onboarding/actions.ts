@@ -11,10 +11,10 @@ const slugFor = (name: string) => `${name.toLowerCase().replace(/[^a-z0-9]+/g, "
 /** The starter checklists, inspection and rules belong to the company from here on, so they are written in its owner's language. */
 async function translateStarters(userId: string, id: string) {
   const locale = await getLocale();
-  if (locale !== "en") await asUser(userId, async (db) => {
+  if (locale !== "en") await asService(async (db) => {
     for (const table of ["checklist_templates", "inspection_templates", "approval_rules", "staff_lists"] as const) for (const r of await db.q<{ id: string; name: string; items: { text: string }[] | null }>(`select id, name, ${table === "approval_rules" ? "null" : "items"} items from ${table} where company_id = $1`, [id]))
       await db.q(`update ${table} set name = $2${r.items ? ", items = $3" : ""} where id = $1`, [r.id, trIn(locale, r.name), ...(r.items ? [JSON.stringify(r.items.map((i) => ({ ...i, text: trIn(locale, i.text) })))] : [])]);
-  });
+  }, userId);
 }
 /** A workspace of made-up data to look around in: one for each person, never invoiced, deleted when they say or when the trial ends. */
 export async function openSample() {

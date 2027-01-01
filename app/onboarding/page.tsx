@@ -1,4 +1,7 @@
 import { loadLocale, pageTitle, tr } from "@/lib/t";
+import Link from "next/link";
+import { asUser } from "@/lib/db";
+import { Alert } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { createCompany, openSample } from "./actions";
 import { Field, FormCard, Select } from "@/components/ui/fields";
@@ -9,11 +12,13 @@ export const generateMetadata = pageTitle("Create your workspace");
 
 export default async function Onboarding({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
   await loadLocale();
-  await requireUser(); const { err } = await searchParams;
+  const u = await requireUser(); const { err } = await searchParams, waiting = (await asUser(u.id, (db) => db.q<{ id: string; company: string }>("select id, company from public.my_join_requests() where status = 'pending'")));
   return (
     <main className="mx-auto max-w-form space-y-2 p-3 pt-6">
       <h1 className="text-2xl font-semibold">{tr("Create your workspace")}</h1>
       <p className="text-sm text-muted">{tr("One workspace per company. You get a 14-day trial of the Growth plan, with starter roles, approval rules and checklists already set up. You can change everything later.")}</p>
+      {waiting.length > 0 && <Alert tone="info" title={tr("Waiting for {0} to let you in", waiting.map((w) => w.company).join(", "))}>{tr("You'll get an email when they answer. You don't need to create a workspace to join theirs.")}</Alert>}
+      <p className="text-sm">{tr("Does your employer already use this?")} <Link href="/join" className="inline-flex min-h-touch items-center font-medium text-brand underline">{tr("Join a company")}</Link></p>
       <Flash err={err} />
       <FormCard>
         <form action={createCompany} className="space-y-2">

@@ -85,7 +85,7 @@ await step("rejecting really rejects: the requester sees the reason and can resu
   await owner.getByRole("button", { name: "Reject with reason" }).click(); await owner.getByText("Give a reason for rejecting").waitFor();
   await owner.getByLabel("Reason").fill("Quote is out of date"); await owner.getByRole("button", { name: "Reject with reason" }).click(); await owner.getByText("Decision recorded: rejected.").waitFor();
   const [r] = await q("select r.status from requisitions r where r.number = 'REQ-0002' and company_id = (select id from companies where name = $1)", [CO]); expect(r.status === "rejected", "a rejection was recorded as " + r.status);
-  await mgr.goto(BASE + "/notifications"); await mgr.getByText(/Rejected: REQ-0002/).waitFor(); await mgr.goto(BASE + "/purchasing"); await mgr.getByRole("link", { name: "REQ-0002" }).click();
+  await mgr.goto(BASE + "/notifications"); await mgr.getByText(/Rejected: REQ-0002/).waitFor(); await mgr.goto(BASE + "/purchasing"); await mgr.getByRole("region", { name: "Requisitions" }).getByRole("link", { name: "REQ-0002" }).click();
   await mgr.getByRole("button", { name: "Resubmit for approval" }).click(); await mgr.getByText("Submitted for approval.").waitFor();
 });
 await step("audit log shows who approved", async () => {

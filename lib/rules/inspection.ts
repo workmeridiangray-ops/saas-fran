@@ -25,7 +25,8 @@ export function parseItems(text: string): TemplateItem[] {
     const [t, w, c] = line.split("|").map((x) => x.trim());
     const weight = Number(w || "1");
     if (!t || !(weight >= 1 && weight <= 5) || !Number.isInteger(weight)) throw new Error(`Line ${i + 1}: use “Item text | weight 1-5 | critical (optional)”.`);
-    return { id: `i${i + 1}`, text: t, weight, critical: /^crit/i.test(c ?? "") };
+    return { id: `i${i + 1}`, text: t, weight, critical: /^cr[ií]t/i.test(c ?? "") };
   });
 }
-
+/** The same lines back again, to change a form that is in use. */
+export const writeItems = (items: TemplateItem[]) => items.map((i) => `${i.text} | ${i.weight}${i.critical ? " | critical" : ""}`).join("\n");
