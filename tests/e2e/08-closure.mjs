@@ -26,7 +26,7 @@ await step("a direct attempt to close is refused by the database itself", async 
   expect(/open tasks|assets still assigned/.test(msg), "the database allowed it, or failed differently: " + msg);
 });
 await step("resolve the task and dispose of the asset; the screen updates", async () => {
-  await owner.goto(BASE + "/tasks"); await owner.getByRole("link", { name: "Count the till" }).click(); await owner.getByLabel("Completion note").fill("Counted and banked"); await owner.getByRole("button", { name: "Mark done" }).click(); await owner.getByText("Task completed.").waitFor();
+  await owner.goto(BASE + "/tasks"); await owner.locator("main").getByRole("link", { name: "Count the till", exact: true }).click(); await owner.getByLabel("Completion note").fill("Counted and banked"); await owner.getByRole("button", { name: "Mark done" }).click(); await owner.getByText("Task completed.").waitFor();
   await owner.goto(BASE + "/assets"); await owner.locator("tr", { hasText: "Espresso machine" }).getByLabel(/Status for/).selectOption("disposed"); await owner.locator("tr", { hasText: "Espresso machine" }).getByRole("button", { name: "Set" }).click(); await owner.getByText("Asset updated.").waitFor();
   await owner.goto(BASE + `/branches/${east}/close`); await owner.getByRole("button", { name: "Close branch and remove access" }).waitFor();
 });
@@ -43,7 +43,7 @@ await step("the person who lost access can't get into the workspace", async () =
   await staff.goto(BASE + "/branches"); await staff.waitForURL(/onboarding/);
 });
 await step("a closed branch can't be reopened or edited, but stays visible", async () => {
-  await owner.goto(BASE + "/branches?status=closed"); await owner.getByRole("link", { name: "East" }).click();
+  await owner.goto(BASE + "/branches?status=closed"); await owner.locator("main").getByRole("link", { name: "East", exact: true }).click();
   expect(await owner.getByRole("button", { name: "Save changes" }).count() === 0, "edit form shown for a closed branch");
 });
 await step("the other branch is untouched", async () => {

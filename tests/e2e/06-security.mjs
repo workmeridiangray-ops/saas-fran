@@ -18,7 +18,7 @@ await step("B's branch list and exports never contain A's records", async () => 
 });
 await step("B cannot download A's attachment", async () => {
   await a.goto(BASE + "/tasks/new"); await a.getByLabel("Title").fill("Secret plan"); await a.getByRole("button", { name: "Create task" }).click(); await a.getByText("Task created.").waitFor();
-  await a.goto(BASE + "/tasks"); await a.getByRole("link", { name: "Secret plan" }).click(); await a.getByText("Proof of completion").first().waitFor().catch(() => {});
+  await a.goto(BASE + "/tasks"); await a.locator("main").getByRole("link", { name: "Secret plan", exact: true }).click(); await a.getByText("Proof of completion").first().waitFor().catch(() => {});
   const [t] = await q("select id, company_id from tasks where title = 'Secret plan' order by created_at desc limit 1");
   const [{ id }] = await q("insert into attachments(company_id, subject_table, subject_id, filename, content_type, size_bytes, data, uploaded_by) values ($1,'tasks',$2,'plan.txt','text/plain',4,'hush',(select id from identity.users where email = $3)) returning id", [t.company_id, t.id, aMail]);
   const mine = await fetchIn(a, "/api/files/" + id); expect(mine.status === 200 && mine.text === "hush", "A can't read their own file: " + mine.status);

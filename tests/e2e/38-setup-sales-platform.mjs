@@ -3,7 +3,7 @@ import { startFakeStripe } from "./fakes/stripe.mjs";
 
 console.log("Company settings, modules, numbering, daily sales, accounting, comparisons, table columns, refunds, health and public pages");
 const stripe = await startFakeStripe({ app: BASE, secret: process.env.STRIPE_WEBHOOK_SECRET ?? "whsec_standin" });
-const { browser, page: owner, errors } = await open(); const T = Date.now(), co = `Setup Co ${T}`; let mgr, staff, cid, hb, inv;
+const { browser, page: owner, errors } = await open(); const T = Date.now(), co = `Setup Co ${T}`; let mgr, staff, cid, hb, inv, ex = 0;
 const press = (p, name) => p.getByRole("button", { name, exact: true }).first().click(), f = (p, l) => p.getByLabel(new RegExp(`^${l}( \\*)?$`)).first();
 const cron = (k) => fetch(`${BASE}/api/cron/${k}`, { method: "POST", headers: { Authorization: "Bearer test-cron-secret-0123456789" } });
 await step("a company, two branches, a branch manager and platform staff", async () => {
@@ -38,17 +38,18 @@ await step("a till file is imported and last month is added up from its days", a
   await owner.goto(BASE + "/import?kind=daily"); await owner.locator("textarea").first().fill(`branch,date,total,returns,cash,card\nHB1,${m}-03,1500.00,100.00,400,1000\nHB1,${m}-04,600.00,0,600,0\nHB1,${m}-05,100,0,50,0`); await press(owner, "Check"); await owner.getByText(/Say why in the note/).waitFor();
   await owner.locator("textarea").first().fill(`branch,date,total,returns,cash,card\nHB1,${m}-03,1500.00,100.00,400,1000\nHB1,${m}-04,600.00,0,600,0`); await press(owner, "Check"); await press(owner, "Import 2"); await owner.getByText("2 added.").waitFor();
   await owner.goto(BASE + "/royalties?tab=daily"); await owner.getByRole("button", { name: "Make the report" }).first().click(); await owner.getByText("Monthly sales added up from the daily reports.").waitFor();
-  const r = (await q("select gross_minor g, exclusions_minor e from sales_reports where company_id = $1", [cid]))[0]; expect(Number(r.g) === 210000 && Number(r.e) === 10000, JSON.stringify(r));
+  if (localDay(-1).startsWith(m)) ex = 1000;   // on the 1st, yesterday's report belongs to last month as well
+  const r = (await q("select gross_minor g, exclusions_minor e from sales_reports where company_id = $1", [cid]))[0]; expect(Number(r.g) === 210000 + ex * 100 && Number(r.e) === 10000, JSON.stringify(r));
 }, owner);
 await step("the accounting file balances and carries the company's own codes", async () => {
   await owner.goto(BASE + "/royalties"); await owner.getByRole("link", { name: "Accounting export" }).first().click(); await owner.getByLabel("Sales", { exact: true }).fill("4000"); await press(owner, "Save codes"); await owner.getByText("Account codes saved.").waitFor(); await owner.getByRole("cell", { name: "Sales, own branch" }).waitFor();
   const href = await owner.getByRole("link", { name: "Download CSV" }).getAttribute("href"), csv = (await fetchIn(owner, href)).text, rows = csv.trim().split(/\r?\n/).slice(1).map((l) => l.split(",").map((c) => c.replaceAll('"', ""))); const sum = (i) => rows.reduce((n, r) => n + Number(r.at(i) || 0), 0);
-  expect(rows.length === 2 && sum(-3) === 2000 && sum(-2) === 2000 && csv.includes("4000"), csv); expect((await fetchIn(mgr, href)).status === 403, "a branch manager can't export the books");
+  expect(rows.length === 2 && sum(-3) === 2000 + ex && sum(-2) === 2000 + ex && csv.includes("4000"), csv); expect((await fetchIn(mgr, href)).status === 403, "a branch manager can't export the books");
 }, owner);
 await step("branches are compared with the month before, sorted, and downloaded", async () => {
   await owner.goto(BASE + "/reports"); await owner.getByRole("link", { name: "Compare", exact: true }).click(); await owner.getByRole("link", { name: /Net sales/ }).click(); await owner.waitForURL(/sort=-sales/); await owner.locator("main").getByRole("columnheader", { name: /Net sales/ }).waitFor(); await owner.locator("th[aria-sort=descending]").waitFor();
-  expect(/Harbour/.test(await owner.locator("tbody tr").first().innerText()) && /2,000\.00/.test(await owner.locator("tbody tr").first().innerText()), await owner.locator("tbody").innerText()); await owner.getByRole("link", { name: "Regions" }).click(); await owner.getByText("No region").waitFor();
-  const csv = await fetchIn(owner, "/api/compare?by=branch&period=last_month"); expect(csv.status === 200 && /Harbour.*2000\.00/.test(csv.text), csv.text); expect((await fetchIn(owner, "/api/compare?by=evil")).status === 400, "unknown grouping");
+  expect(/Harbour/.test(await owner.locator("tbody tr").first().innerText()) && (await owner.locator("tbody tr").first().innerText()).includes((2000 + ex).toLocaleString("en-US")), await owner.locator("tbody").innerText()); await owner.getByRole("link", { name: "Regions" }).click(); await owner.getByText("No region").waitFor();
+  const csv = await fetchIn(owner, "/api/compare?by=branch&period=last_month"); expect(csv.status === 200 && new RegExp(`Harbour.*${2000 + ex}\\.00`).test(csv.text), csv.text); expect((await fetchIn(owner, "/api/compare?by=evil")).status === 400, "unknown grouping");
 }, owner);
 await step("tables sort, hide columns, and ignore nonsense in the address", async () => {
   for (const t of ["Alpha job", "Zulu job"]) { await owner.goto(BASE + "/tasks/new"); await f(owner, "Title").fill(t); await owner.locator("main form button").last().click(); await owner.waitForURL((u) => !u.pathname.endsWith("/new")); }

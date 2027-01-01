@@ -40,7 +40,7 @@ await step("a record can be edited and the values change", async () => {
 });
 await step("tasks and tickets get their own fields and show them on the record", async () => {
   await owner.goto(BASE + "/tasks/new"); await owner.getByLabel("Title").fill("Fix the sign"); await owner.getByLabel("Cost code").fill("CC-77"); await owner.getByRole("button", { name: "Create task" }).click(); await owner.getByText("Task created.").waitFor();
-  await owner.getByRole("link", { name: "Fix the sign" }).click(); await owner.getByText("CC-77").waitFor(); await owner.getByText("Additional details").waitFor();
+  await owner.locator("main").getByRole("link", { name: "Fix the sign", exact: true }).click(); await owner.getByText("CC-77").waitFor(); await owner.getByText("Additional details").waitFor();
   await owner.goto(BASE + "/tickets/new"); await owner.getByLabel("Title").fill("Cold drinks"); await owner.getByLabel("Customer phone").fill("555 0100"); await owner.getByRole("button", { name: "Raise ticket" }).click(); await owner.waitForURL(/\/tickets\/[0-9a-f-]{36}/); await owner.getByText("555 0100").waitFor();
 });
 await step("the database refuses values that bypass the form", async () => {

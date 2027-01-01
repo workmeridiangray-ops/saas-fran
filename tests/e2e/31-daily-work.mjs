@@ -8,7 +8,7 @@ await step("set up a branch, an employee and a manager", async () => {
   ({ page: staff } = await inviteAndJoin(owner, browser, uniq("daye"), "Eli Staff", "Employee")); ({ page: deputy } = await inviteAndJoin(owner, browser, uniq("dayd"), "Dee Deputy", "Branch manager"));
 }, owner);
 await step("a task that waits for another can't be finished first", async () => {
-  await newTask("Order paint"); await newTask("Paint the wall", "Eli Staff"); await owner.getByRole("link", { name: "Paint the wall" }).click(); await owner.getByLabel("Must be finished first").selectOption({ label: "Order paint (Harbour)" }); await press(owner, "Add"); await owner.getByText(/can't be marked done until/).waitFor();
+  await newTask("Order paint"); await newTask("Paint the wall", "Eli Staff"); await owner.locator("main").getByRole("link", { name: "Paint the wall", exact: true }).click(); await owner.getByLabel("Must be finished first").selectOption({ label: "Order paint (Harbour)" }); await press(owner, "Add"); await owner.getByText(/can't be marked done until/).waitFor();
   await press(owner, "Mark done"); await owner.getByText(/waiting for another one to be finished first/i).waitFor();
 }, owner);
 await step("cards move on the board, and the next person is told", async () => {

@@ -38,7 +38,7 @@ await step("support asks to look; only the owner can allow it", async () => {
   await emp.goto(BASE + "/support"); expect(await emp.getByRole("button", { name: "Allow access" }).count() === 0, "employee can allow"); await owner.goto(BASE + "/support"); await owner.getByText("The blank printer page").waitFor(); await press(owner, "Allow access"); await owner.getByText(/Access allowed/).waitFor();
 }, owner);
 await step("once allowed, support can open every screen and change nothing", async () => {
-  await staff.goto(BASE + `/platform/companies/${cid}`); await press(staff, "Open workspace"); await staff.getByText(/looking at a customer's workspace, read only/).waitFor(); await staff.goto(BASE + "/branches"); await staff.getByText("Harbour").first().waitFor();
+  await staff.goto(BASE + `/platform/companies/${cid}`); await press(staff, "Open workspace"); await staff.getByText(/looking at a customer's workspace, read only/).waitFor(); await staff.goto(BASE + "/branches"); await staff.locator("main").getByRole("link", { name: "Harbour", exact: true }).waitFor();
   const bad = []; for (const u of ["/", "/announcements", "/approvals", "/tasks", "/checklists", "/calendar", "/handover", "/inspections", "/knowledge", "/tickets", "/organisation", "/franchise", "/projects", "/assets", "/campaigns", "/industry", "/people", "/staff", "/roster", "/time", "/payroll", "/training", "/purchasing", "/stock", "/royalties", "/reports", "/billing", "/studio", "/integrations", "/audit", "/notifications", "/search?q=harbour"]) { const r = await staff.goto(BASE + u); if (r.status() >= 500 || (await staff.getByText("Something went wrong").count())) bad.push(u); }
   if (bad.length) console.log(bad.join());
   expect(bad.length === 0, `broken for support: ${bad.join(" ")}`);

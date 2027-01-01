@@ -41,14 +41,14 @@ await step("the owner sets an approval rule and three automatic actions", async 
   await p.getByText("create the task “Check {title}” for Max Manager, due in 2 days").waitFor();
 }, p);
 await step("changing the status runs them: task, notification and field", async () => {
-  await p.goto(BASE + "/records/visits"); await p.getByRole("link", { name: "Spring visit" }).click(); await p.getByRole("button", { name: "Done" }).click(); await p.getByText("Moved to Done.").waitFor();
+  await p.goto(BASE + "/records/visits"); await p.locator("main").getByRole("link", { name: "Spring visit", exact: true }).click(); await p.getByRole("button", { name: "Done" }).click(); await p.getByText("Moved to Done.").waitFor();
   expect(await p.getByLabel("Outcome").inputValue() === "Pass", "field not filled in"); await p.getByText("Create a task").waitFor(); await p.getByRole("link", { name: "Open task" }).click(); await p.getByRole("heading", { name: "Check Spring visit" }).waitFor();
   await mgr.goto(BASE + "/notifications"); await mgr.getByText("New task: Check Spring visit").waitFor(); await mgr.getByText(/Visit VIS-0001 is now Done/).waitFor();
 }, p);
 await step("someone who can't approve records is told, not offered the button", async () => {
   await q("update roles set grants = grants || '[{\"resource\":\"records\",\"actions\":[\"view\",\"edit\"]}]' where name = 'Branch manager' and company_id = (select id from companies where name = $1)", [CO]);
-  await mgr.goto(BASE + "/records/visits"); await mgr.getByRole("link", { name: "Spring visit" }).click(); await mgr.getByText("Signed off needs someone who can approve records.").waitFor(); expect(await mgr.getByRole("button", { name: "Signed off" }).count() === 0, "button offered");
-  await p.goto(BASE + "/records/visits"); await p.getByRole("link", { name: "Spring visit" }).click(); await p.getByRole("button", { name: "Signed off" }).click(); await p.getByText("Moved to Signed off.").waitFor();
+  await mgr.goto(BASE + "/records/visits"); await mgr.locator("main").getByRole("link", { name: "Spring visit", exact: true }).click(); await mgr.getByText("Signed off needs someone who can approve records.").waitFor(); expect(await mgr.getByRole("button", { name: "Signed off" }).count() === 0, "button offered");
+  await p.goto(BASE + "/records/visits"); await p.locator("main").getByRole("link", { name: "Spring visit", exact: true }).click(); await p.getByRole("button", { name: "Signed off" }).click(); await p.getByText("Moved to Signed off.").waitFor();
 }, p);
 await step("no browser errors", async () => expect(errors.length === 0, errors.join(" | ")));
 await browser.close(); process.exit(summary() ? 1 : 0);

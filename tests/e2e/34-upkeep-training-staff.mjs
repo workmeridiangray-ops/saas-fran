@@ -17,7 +17,7 @@ await step("a service schedule opens its own job a week ahead", async () => {
 }, owner);
 await step("a breakdown takes it out of use until it's fixed", async () => {
   await owner.getByLabel("What's wrong").fill("Door won't close"); await owner.getByLabel("Contractor").fill("FixIt"); await owner.getByLabel("It can't be used until it's repaired").check(); await press(owner, "Open job"); await owner.getByText("Job opened.").waitFor(); await owner.getByText("Under repair").first().waitFor(); await owner.getByText("1 time", { exact: true }).waitFor();
-  await owner.goto(BASE + "/assets"); await owner.getByText("1 open job").waitFor(); await owner.getByRole("link", { name: "Pizza oven" }).click(); await press(owner, "Start job"); await owner.getByText("Job started.").waitFor(); await owner.getByLabel("What was done").fill("New hinge"); await press(owner, "Finish job"); await owner.getByText("Job finished.").waitFor();
+  await owner.goto(BASE + "/assets"); await owner.getByText("1 open job").waitFor(); await owner.locator("main").getByRole("link", { name: "Pizza oven", exact: true }).click(); await press(owner, "Start job"); await owner.getByText("Job started.").waitFor(); await owner.getByLabel("What was done").fill("New hinge"); await press(owner, "Finish job"); await owner.getByText("Job finished.").waitFor();
   expect((await q("select status from assets where id = $1", [oven]))[0].status === "active", "still out of use"); await owner.goto(BASE + "/calendar?month=" + localDay(30).slice(0, 7)); await owner.getByText("Clean the burners: Pizza oven").filter({ visible: true }).first().waitFor();
 }, owner);
 await step("a learning path gives the next course when one is passed", async () => {
